@@ -1,0 +1,2195 @@
+basePath: /api/v1
+definitions:
+  domain.AuditEntry:
+    properties:
+      action:
+        type: string
+      created_at:
+        type: string
+      details:
+        additionalProperties: {}
+        type: object
+      entity_id:
+        type: string
+      entity_type:
+        type: string
+      id:
+        type: string
+      ip:
+        type: string
+      user_id:
+        type: string
+      user_name:
+        type: string
+    type: object
+  domain.Campaign:
+    properties:
+      counts:
+        $ref: '#/definitions/domain.CampaignCounts'
+      created_at:
+        type: string
+      event_id:
+        type: string
+      id:
+        type: string
+      ignore_quiet_hours:
+        type: boolean
+      kind:
+        type: string
+      media_ids:
+        items:
+          type: string
+        type: array
+      owner_user_id:
+        type: string
+      scheduled_at:
+        type: string
+      sender_device_id:
+        type: string
+      state:
+        type: string
+      template_id:
+        type: string
+    type: object
+  domain.CampaignCounts:
+    properties:
+      cancelled:
+        type: integer
+      delivered:
+        type: integer
+      failed:
+        type: integer
+      queued:
+        type: integer
+      read:
+        type: integer
+      recipients:
+        type: integer
+      sent:
+        type: integer
+    type: object
+  domain.Contact:
+    properties:
+      also_invited_by:
+        items:
+          type: string
+        type: array
+      created_at:
+        type: string
+      default_display_name:
+        type: string
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      international:
+        type: string
+      invitation:
+        $ref: '#/definitions/domain.InvitationRef'
+      notes:
+        type: string
+      phone_e164:
+        type: string
+      phone_region:
+        type: string
+      source:
+        type: string
+      tags:
+        items:
+          $ref: '#/definitions/domain.Tag'
+        type: array
+    type: object
+  domain.Event:
+    properties:
+      description:
+        type: string
+      dress_code:
+        type: string
+      ends_at:
+        type: string
+      id:
+        type: string
+      map_url:
+        type: string
+      my_guest_count:
+        type: integer
+      name:
+        type: string
+      slug:
+        type: string
+      starts_at:
+        type: string
+      timezone:
+        type: string
+      type:
+        $ref: '#/definitions/domain.EventType'
+      venue_address:
+        type: string
+      venue_name:
+        type: string
+    type: object
+  domain.EventStats:
+    properties:
+      delivered:
+        type: integer
+      event_id:
+        type: string
+      failed:
+        type: integer
+      guests:
+        type: integer
+      queued:
+        type: integer
+      read:
+        type: integer
+      sent:
+        type: integer
+    type: object
+  domain.EventType:
+    enum:
+    - engagement
+    - marriage
+    - reception
+    - other
+    type: string
+    x-enum-varnames:
+    - EventEngagement
+    - EventMarriage
+    - EventReception
+    - EventOther
+  domain.GuestListResult:
+    properties:
+      added:
+        type: integer
+      kept_not_draft:
+        type: integer
+      removed:
+        type: integer
+      updated:
+        type: integer
+    type: object
+  domain.ImportResult:
+    properties:
+      created:
+        type: integer
+      invalid:
+        type: integer
+      skipped:
+        type: integer
+      updated:
+        type: integer
+    type: object
+  domain.Invitation:
+    properties:
+      also_invited_by:
+        items:
+          type: string
+        type: array
+      contact_id:
+        type: string
+      created_at:
+        description: when the guest was added to this event
+        type: string
+      display_name:
+        type: string
+      event_id:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      international:
+        type: string
+      party_size:
+        type: integer
+      phone_e164:
+        type: string
+      rsvp:
+        type: string
+      status:
+        type: string
+    type: object
+  domain.InvitationRef:
+    properties:
+      created_at:
+        description: CreatedAt is when the guest was added to the event's list (newest-added
+          guests are shown first).
+        type: string
+      display_name:
+        type: string
+      id:
+        type: string
+      status:
+        type: string
+    type: object
+  domain.MessageLog:
+    properties:
+      attempt:
+        type: integer
+      campaign_id:
+        type: string
+      channel:
+        type: string
+      created_at:
+        type: string
+      delivered_at:
+        type: string
+      display_name:
+        type: string
+      error:
+        type: string
+      event_id:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      international:
+        type: string
+      invitation_id:
+        type: string
+      kind:
+        type: string
+      phone_e164:
+        type: string
+      read_at:
+        type: string
+      sent_at:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  domain.MessageTemplate:
+    properties:
+      body:
+        type: string
+      channel:
+        type: string
+      event_id:
+        type: string
+      id:
+        description: uuid.Nil until saved
+        type: string
+      include_calendar:
+        type: boolean
+      include_image:
+        type: boolean
+      is_default:
+        description: true when nothing is saved yet
+        type: boolean
+      kind:
+        description: invite | reminder
+        type: string
+      updated_at:
+        type: string
+    type: object
+  domain.PairEvent:
+    properties:
+      code:
+        type: string
+      error:
+        type: string
+      jid:
+        type: string
+      timeout_seconds:
+        type: integer
+      type:
+        description: code | success | timeout | error
+        type: string
+    type: object
+  domain.Settings:
+    properties:
+      default_region:
+        type: string
+      quiet_hours_end:
+        type: string
+      quiet_hours_start:
+        type: string
+      send_rate_per_hour:
+        type: integer
+      sending_paused:
+        type: boolean
+      timezone:
+        type: string
+    type: object
+  domain.Tag:
+    properties:
+      colour:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  domain.WhatsAppDevice:
+    properties:
+      connected:
+        type: boolean
+      created_at:
+        type: string
+      id:
+        type: string
+      is_default:
+        type: boolean
+      jid:
+        type: string
+      label:
+        type: string
+      linked_at:
+        type: string
+      phone:
+        description: +<digits> derived from the JID
+        type: string
+      status:
+        type: string
+      user_id:
+        type: string
+    type: object
+  dto.Affected:
+    properties:
+      affected:
+        type: integer
+    type: object
+  dto.AuditList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.AuditEntry'
+        type: array
+    type: object
+  dto.CampaignList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.Campaign'
+        type: array
+    type: object
+  dto.ChangePasswordRequest:
+    properties:
+      current_password:
+        type: string
+      new_password:
+        minLength: 8
+        type: string
+    required:
+    - current_password
+    - new_password
+    type: object
+  dto.CommitImportRequest:
+    properties:
+      overrides:
+        items:
+          $ref: '#/definitions/service.ImportOverride'
+        type: array
+      tag_names:
+        items:
+          type: string
+        type: array
+    type: object
+  dto.ContactList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.Contact'
+        type: array
+      total:
+        type: integer
+    type: object
+  dto.ContactRequest:
+    properties:
+      default_display_name:
+        type: string
+      email:
+        type: string
+      full_name:
+        type: string
+      notes:
+        type: string
+      phone:
+        type: string
+      region:
+        type: string
+    type: object
+  dto.CreateCampaignRequest:
+    properties:
+      allow_resend:
+        description: AllowResend explicitly lets an invite go again to guests who
+          already received it.
+        type: boolean
+      event_id:
+        type: string
+      ignore_quiet_hours:
+        type: boolean
+      invitation_ids:
+        items:
+          type: string
+        type: array
+      kind:
+        enum:
+        - invite
+        - reminder
+        type: string
+      media_ids:
+        items:
+          type: string
+        type: array
+      scheduled_at:
+        description: omitted = send now
+        type: string
+      sender_device_id:
+        type: string
+    required:
+    - event_id
+    - invitation_ids
+    - kind
+    type: object
+  dto.CreateDeviceRequest:
+    properties:
+      label:
+        example: My WhatsApp
+        type: string
+    type: object
+  dto.CreateUserRequest:
+    properties:
+      email:
+        type: string
+      name:
+        type: string
+      password:
+        minLength: 8
+        type: string
+      role:
+        enum:
+        - admin
+        - user
+        type: string
+    required:
+    - email
+    - name
+    - password
+    - role
+    type: object
+  dto.DeviceList:
+    properties:
+      enabled:
+        description: Enabled is false when the server runs with WHATSAPP_MODE=link.
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/domain.WhatsAppDevice'
+        type: array
+      sending_paused:
+        description: SendingPaused is the admin kill switch.
+        type: boolean
+    type: object
+  dto.ErrorBody:
+    properties:
+      code:
+        example: validation_failed
+        type: string
+      message:
+        example: email is not valid
+        type: string
+    type: object
+  dto.ErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/dto.ErrorBody'
+    type: object
+  dto.EventList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.Event'
+        type: array
+    type: object
+  dto.EventRequest:
+    properties:
+      description:
+        type: string
+      dress_code:
+        type: string
+      ends_at:
+        type: string
+      map_url:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+      starts_at:
+        type: string
+      timezone:
+        type: string
+      type:
+        enum:
+        - engagement
+        - marriage
+        - reception
+        - other
+        type: string
+      venue_address:
+        type: string
+      venue_name:
+        type: string
+    type: object
+  dto.EventStatsList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.EventStats'
+        type: array
+    type: object
+  dto.GuestItem:
+    properties:
+      contact_id:
+        type: string
+      display_name:
+        type: string
+    required:
+    - contact_id
+    type: object
+  dto.Health:
+    properties:
+      status:
+        example: ok
+        type: string
+    type: object
+  dto.InvitationList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.Invitation'
+        type: array
+    type: object
+  dto.InvitationPatchRequest:
+    properties:
+      display_name:
+        type: string
+      party_size:
+        type: integer
+      rsvp:
+        type: string
+    type: object
+  dto.KillSwitchRequest:
+    properties:
+      paused:
+        type: boolean
+    type: object
+  dto.LinkResponse:
+    properties:
+      url:
+        type: string
+    type: object
+  dto.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  dto.LoginResponse:
+    properties:
+      user:
+        $ref: '#/definitions/dto.User'
+    type: object
+  dto.MediaList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/media.Asset'
+        type: array
+    type: object
+  dto.MessageList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.MessageLog'
+        type: array
+    type: object
+  dto.PhoneParseRequest:
+    properties:
+      number:
+        type: string
+      region:
+        type: string
+    required:
+    - number
+    type: object
+  dto.RescheduleCampaignRequest:
+    properties:
+      ignore_quiet_hours:
+        type: boolean
+      run_now:
+        type: boolean
+      scheduled_at:
+        type: string
+    type: object
+  dto.ResetPasswordResponse:
+    properties:
+      temporary_password:
+        type: string
+    type: object
+  dto.SaveGuestsRequest:
+    properties:
+      guests:
+        items:
+          $ref: '#/definitions/dto.GuestItem'
+        type: array
+      remove_contact_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  dto.TagContactsRequest:
+    properties:
+      action:
+        enum:
+        - add
+        - remove
+        type: string
+      contact_ids:
+        items:
+          type: string
+        type: array
+      tag_id:
+        type: string
+    required:
+    - action
+    - contact_ids
+    - tag_id
+    type: object
+  dto.TagList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/domain.Tag'
+        type: array
+    type: object
+  dto.TagRequest:
+    properties:
+      colour:
+        type: string
+      name:
+        type: string
+    required:
+    - name
+    type: object
+  dto.TemplateRequest:
+    properties:
+      body:
+        type: string
+      include_calendar:
+        type: boolean
+      include_image:
+        type: boolean
+    required:
+    - body
+    type: object
+  dto.UpdateDeviceRequest:
+    properties:
+      is_default:
+        type: boolean
+      label:
+        type: string
+    type: object
+  dto.UpdateUserRequest:
+    properties:
+      is_active:
+        type: boolean
+      name:
+        type: string
+      role:
+        enum:
+        - admin
+        - user
+        type: string
+    type: object
+  dto.User:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      last_login_at:
+        type: string
+      name:
+        type: string
+      role:
+        enum:
+        - admin
+        - user
+        type: string
+    type: object
+  dto.UserList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.User'
+        type: array
+    type: object
+  media.Asset:
+    properties:
+      id:
+        type: string
+      kind:
+        type: string
+      mime_type:
+        type: string
+      modified_at:
+        type: string
+      name:
+        type: string
+      sha256:
+        type: string
+      size_bytes:
+        type: integer
+    type: object
+  phone.Parsed:
+    properties:
+      e164:
+        type: string
+      error:
+        type: string
+      input:
+        type: string
+      international:
+        type: string
+      region:
+        type: string
+      valid:
+        type: boolean
+    type: object
+  service.CreateCampaignResult:
+    properties:
+      campaign:
+        $ref: '#/definitions/domain.Campaign'
+      skipped:
+        description: already invited, not invited yet (reminders) or not on the list
+        type: integer
+    type: object
+  service.ImportOverride:
+    properties:
+      full_name:
+        type: string
+      index:
+        type: integer
+      region:
+        type: string
+      skip:
+        type: boolean
+    type: object
+  service.ImportPreview:
+    properties:
+      filename:
+        type: string
+      import_id:
+        type: string
+      region:
+        type: string
+      rows:
+        items:
+          $ref: '#/definitions/service.ImportPreviewRow'
+        type: array
+      source:
+        type: string
+      summary:
+        $ref: '#/definitions/service.ImportPreviewSummary'
+    type: object
+  service.ImportPreviewRow:
+    properties:
+      duplicate:
+        description: same number earlier in this file
+        type: boolean
+      email:
+        type: string
+      error:
+        type: string
+      existing:
+        type: boolean
+      full_name:
+        type: string
+      index:
+        type: integer
+      international:
+        type: string
+      phone_e164:
+        type: string
+      phone_region:
+        type: string
+      raw_phone:
+        type: string
+      row:
+        type: integer
+      valid:
+        type: boolean
+    type: object
+  service.ImportPreviewSummary:
+    properties:
+      duplicates:
+        type: integer
+      existing:
+        type: integer
+      invalid:
+        type: integer
+      total:
+        type: integer
+      valid:
+        type: integer
+    type: object
+  service.PreviewRequest:
+    properties:
+      body:
+        description: unsaved draft; defaults to the saved template
+        type: string
+      display_name:
+        description: or with this name
+        type: string
+      invitation_id:
+        description: render for this guest
+        type: string
+      kind:
+        type: string
+    type: object
+  service.PreviewResult:
+    properties:
+      length:
+        type: integer
+      recipient:
+        type: string
+      text:
+        type: string
+      too_long:
+        type: boolean
+    type: object
+info:
+  contact: {}
+  description: Guest lists, personalised WhatsApp invitations and reminders.
+  title: Guest Manager API
+  version: 0.1.0
+paths:
+  /audit-logs:
+    get:
+      parameters:
+      - description: Page size (max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AuditList'
+      security:
+      - CookieAuth: []
+      summary: Audit log
+      tags:
+      - audit
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Credentials
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Sign in
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      responses:
+        "204":
+          description: No Content
+      summary: Sign out
+      tags:
+      - auth
+  /c/{slug}:
+    get:
+      description: /c/{slug} redirects to Google Calendar; /c/{slug}.ics downloads
+        an .ics file for Apple and Outlook.
+      parameters:
+      - description: Event slug, optionally ending in .ics
+        in: path
+        name: slug
+        required: true
+        type: string
+      responses:
+        "200":
+          description: text/calendar
+          schema:
+            type: string
+        "302":
+          description: Found
+        "404":
+          description: Not Found
+      summary: Public calendar link for an event
+      tags:
+      - public
+  /campaigns:
+    get:
+      parameters:
+      - description: Event ID
+        in: query
+        name: event_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CampaignList'
+      security:
+      - CookieAuth: []
+      summary: List my campaigns with delivery counts
+      tags:
+      - campaigns
+    post:
+      consumes:
+      - application/json
+      description: Creates the campaign and queues it. Messages go out from the chosen
+        number with the throttle applied (8–20 s apart, ≤150/hour, a break after every
+        50) and wait during quiet hours unless ignore_quiet_hours is set. Guests already
+        invited (or, for reminders, not yet invited) are skipped.
+      parameters:
+      - description: Campaign
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateCampaignRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.CreateCampaignResult'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Send now or schedule an invite/reminder campaign
+      tags:
+      - campaigns
+  /campaigns/{id}:
+    delete:
+      parameters:
+      - description: Campaign ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Cancel a campaign (messages not yet sent are cancelled)
+      tags:
+      - campaigns
+    get:
+      parameters:
+      - description: Campaign ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Campaign'
+      security:
+      - CookieAuth: []
+      summary: Get one campaign with delivery counts
+      tags:
+      - campaigns
+    patch:
+      consumes:
+      - application/json
+      description: Moves the campaign to scheduled_at; with run_now (or no scheduled_at)
+        it starts at once. Throttle and quiet hours still apply.
+      parameters:
+      - description: Campaign ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New time
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RescheduleCampaignRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Campaign'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Reschedule a campaign that has not started, or run it now
+      tags:
+      - campaigns
+  /channels/whatsapp/devices:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DeviceList'
+      security:
+      - CookieAuth: []
+      summary: List my linked WhatsApp numbers
+      tags:
+      - whatsapp
+    post:
+      consumes:
+      - application/json
+      description: Creates a pending device. Then open the QR stream and scan it in
+        WhatsApp → Linked devices.
+      parameters:
+      - description: Label
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/dto.CreateDeviceRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.WhatsAppDevice'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Start linking a WhatsApp number
+      tags:
+      - whatsapp
+  /channels/whatsapp/devices/{id}:
+    delete:
+      parameters:
+      - description: Device ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      summary: Unlink a number (logs it out of WhatsApp)
+      tags:
+      - whatsapp
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Device ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateDeviceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.WhatsAppDevice'
+      security:
+      - CookieAuth: []
+      summary: Rename a number or make it my default sender
+      tags:
+      - whatsapp
+  /channels/whatsapp/devices/{id}/pause:
+    post:
+      parameters:
+      - description: Device ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.WhatsAppDevice'
+      security:
+      - CookieAuth: []
+      summary: Pause sending from one of my numbers
+      tags:
+      - whatsapp
+  /channels/whatsapp/devices/{id}/qr:
+    get:
+      description: 'Events: `code` {code, timeout_seconds} (render as a QR), then
+        one of `success` {jid}, `timeout`, `error` {error}. Closing the stream before
+        success abandons the pairing.'
+      parameters:
+      - description: Device ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.PairEvent'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: QR code stream for linking (Server-Sent Events)
+      tags:
+      - whatsapp
+  /channels/whatsapp/devices/{id}/resume:
+    post:
+      parameters:
+      - description: Device ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.WhatsAppDevice'
+      security:
+      - CookieAuth: []
+      summary: Resume sending from one of my numbers
+      tags:
+      - whatsapp
+  /channels/whatsapp/kill-switch:
+    put:
+      consumes:
+      - application/json
+      description: Admin only. Queued messages wait while paused and continue on resume.
+      parameters:
+      - description: Paused
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.KillSwitchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Settings'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Pause or resume ALL sending (kill switch)
+      tags:
+      - whatsapp
+  /contacts:
+    get:
+      parameters:
+      - description: Search name, display name or phone
+        in: query
+        name: q
+        type: string
+      - description: Tag ID
+        in: query
+        name: tag_id
+        type: string
+      - description: Include invitation info for this event
+        in: query
+        name: event_id
+        type: string
+      - description: yes or no (needs event_id)
+        in: query
+        name: invited
+        type: string
+      - description: Page (1-based)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (max 1000, default 100)
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ContactList'
+      security:
+      - CookieAuth: []
+      summary: List my contacts
+      tags:
+      - contacts
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Contact
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ContactRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Contact'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Add a contact by hand
+      tags:
+      - contacts
+  /contacts/{id}:
+    delete:
+      parameters:
+      - description: Contact ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      summary: Delete a contact
+      tags:
+      - contacts
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Contact ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ContactRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Contact'
+      security:
+      - CookieAuth: []
+      summary: Edit a contact
+      tags:
+      - contacts
+  /contacts/import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Parses .vcf, .csv or .xlsx and returns normalised rows. Nothing
+        is saved until commit.
+      parameters:
+      - description: Contacts file (.vcf, .csv, .xlsx; max 10 MB)
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Country for numbers without a country code (ISO, e.g. IN)
+        in: formData
+        name: region
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ImportPreview'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Upload a contacts file for preview
+      tags:
+      - contacts
+  /contacts/import/{id}/commit:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Import ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Overrides and tags
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CommitImportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.ImportResult'
+        "404":
+          description: Preview expired or not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Save a previewed import
+      tags:
+      - contacts
+  /contacts/tags:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Contacts and tag
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TagContactsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.Affected'
+      security:
+      - CookieAuth: []
+      summary: Add or remove a tag on many contacts
+      tags:
+      - tags
+  /dashboard/stats:
+    get:
+      description: Counts are for the signed-in user's guests; admins may pass scope=all
+        for everyone's.
+      parameters:
+      - description: mine (default) or all (admin only)
+        in: query
+        name: scope
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.EventStatsList'
+      security:
+      - CookieAuth: []
+      summary: Delivery counts per event (dashboard)
+      tags:
+      - events
+  /events:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.EventList'
+      security:
+      - CookieAuth: []
+      summary: List events
+      tags:
+      - events
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Event
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.EventRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Event'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Create an event (admin)
+      tags:
+      - events
+  /events/{id}:
+    get:
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Event'
+      security:
+      - CookieAuth: []
+      summary: Get an event
+      tags:
+      - events
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.EventRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Event'
+      security:
+      - CookieAuth: []
+      summary: Edit an event (admin)
+      tags:
+      - events
+  /events/{id}/guests:
+    put:
+      consumes:
+      - application/json
+      description: Upserts invitations with display names (also saved as each contact's
+        default) and removes unsent invitations.
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Guests
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SaveGuestsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.GuestListResult'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Save my guest list for an event
+      tags:
+      - guests
+  /events/{id}/invitations:
+    get:
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.InvitationList'
+      security:
+      - CookieAuth: []
+      summary: My guest list for an event
+      tags:
+      - guests
+  /events/{id}/preview:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: What to render
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/service.PreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.PreviewResult'
+      security:
+      - CookieAuth: []
+      summary: Render a template for one guest
+      tags:
+      - templates
+  /events/{id}/templates/{kind}:
+    get:
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: invite or reminder
+        in: path
+        name: kind
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.MessageTemplate'
+      security:
+      - CookieAuth: []
+      summary: Get the invite or reminder template for an event
+      tags:
+      - templates
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: invite or reminder
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: Template
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TemplateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.MessageTemplate'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Save the invite or reminder template for an event
+      tags:
+      - templates
+  /healthz:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.Health'
+      summary: Liveness
+      tags:
+      - health
+  /invitations/{id}:
+    delete:
+      parameters:
+      - description: Invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Remove an unsent invitation
+      tags:
+      - guests
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.InvitationPatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Invitation'
+      security:
+      - CookieAuth: []
+      summary: Edit an invitation
+      tags:
+      - guests
+  /invitations/{id}/whatsapp-link:
+    get:
+      description: Opens WhatsApp with the text pre-filled; you tap Send. Text only
+        (no image).
+      parameters:
+      - description: Invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: invite (default) or reminder
+        in: query
+        name: kind
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.LinkResponse'
+      security:
+      - CookieAuth: []
+      summary: wa.me link with the personalised message (manual fallback)
+      tags:
+      - campaigns
+  /me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.User'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Current user
+      tags:
+      - me
+  /me/password:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Passwords
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ChangePasswordRequest'
+      responses:
+        "204":
+          description: No Content
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Change own password
+      tags:
+      - me
+  /media:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.MediaList'
+      security:
+      - CookieAuth: []
+      summary: List files in my media folder
+      tags:
+      - media
+    post:
+      consumes:
+      - multipart/form-data
+      description: JPEG/PNG up to 16 MB (sent at original resolution), MP4 up to 16
+        MB. Stored on disk, not in the database.
+      parameters:
+      - description: Image or video
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/media.Asset'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Upload an image or video into my media folder
+      tags:
+      - media
+  /media/{id}/file:
+    get:
+      parameters:
+      - description: Media ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      security:
+      - CookieAuth: []
+      summary: Download one of my media files (for previews)
+      tags:
+      - media
+  /messages:
+    get:
+      parameters:
+      - description: Event ID
+        in: query
+        name: event_id
+        type: string
+      - description: Campaign ID
+        in: query
+        name: campaign_id
+        type: string
+      - description: Invitation ID (history of one guest)
+        in: query
+        name: invitation_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.MessageList'
+      security:
+      - CookieAuth: []
+      summary: Message log (newest first)
+      tags:
+      - campaigns
+  /messages/{id}/retry:
+    post:
+      parameters:
+      - description: Message log ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "202":
+          description: Accepted
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Retry a failed or cancelled message now
+      tags:
+      - campaigns
+  /phone/parse:
+    post:
+      consumes:
+      - application/json
+      description: Returns E.164, detected country and validity. Region defaults to
+        the app's default_region.
+      parameters:
+      - description: Number
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PhoneParseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/phone.Parsed'
+      security:
+      - CookieAuth: []
+      summary: Parse a phone number
+      tags:
+      - phone
+  /readyz:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.Health'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.Health'
+      summary: Readiness (database reachable)
+      tags:
+      - health
+  /settings:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Settings'
+      security:
+      - CookieAuth: []
+      summary: App settings
+      tags:
+      - settings
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Settings
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/domain.Settings'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Settings'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Update app settings
+      tags:
+      - settings
+  /tags:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TagList'
+      security:
+      - CookieAuth: []
+      summary: List my tags
+      tags:
+      - tags
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Tag
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TagRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Tag'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Create a tag
+      tags:
+      - tags
+  /tags/{id}:
+    delete:
+      parameters:
+      - description: Tag ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      summary: Delete a tag
+      tags:
+      - tags
+  /users:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UserList'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: List users
+      tags:
+      - users
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: New user
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.User'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Create a user
+      tags:
+      - users
+  /users/{id}:
+    delete:
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      summary: Delete a user
+      tags:
+      - users
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.User'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - CookieAuth: []
+      summary: Change a user's name, role or active flag
+      tags:
+      - users
+  /users/{id}/reset-password:
+    post:
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ResetPasswordResponse'
+      security:
+      - CookieAuth: []
+      summary: Reset a user's password to a temporary one
+      tags:
+      - users
+securityDefinitions:
+  CookieAuth:
+    in: cookie
+    name: gm_session
+    type: apiKey
+swagger: "2.0"

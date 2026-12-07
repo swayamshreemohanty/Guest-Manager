@@ -1,0 +1,37 @@
+# Secrets and local config
+.env
+*.env
+!.env.example
+
+# Runtime data (never commit): uploaded media, backups
+/media/
+/backend/media/
+/backups/
+*.tar.gz
+
+# Go
+/backend/bin/
+/backend/tmp/
+/backend/server
+/backend/gm
+*.test
+*.out
+coverage.*
+
+# Node / Vite
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.log
+
+# AI assistant files
+.claude/
+CLAUDE.md

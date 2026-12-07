@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* shadcn tokens mapped onto the wedding palette */
+    --background: 38 100% 96%;      /* ivory */
+    --foreground: 350 30% 15%;
+    --card: 40 100% 99%;
+    --card-foreground: 350 30% 15%;
+    --popover: 40 100% 99%;
+    --popover-foreground: 350 30% 15%;
+    --primary: 352 59% 30%;         /* maroon */
+    --primary-foreground: 38 100% 96%;
+    --secondary: 46 68% 47%;        /* gold */
+    --secondary-foreground: 350 30% 15%;
+    --muted: 38 60% 92%;
+    --muted-foreground: 350 12% 40%;
+    --accent: 40 100% 48%;          /* marigold */
+    --accent-foreground: 350 30% 15%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 42 45% 80%;
+    --input: 42 45% 78%;
+    --ring: 46 68% 47%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+}
+
+@layer components {
+  .gold-hairline {
+    @apply h-px w-full bg-gradient-to-r from-transparent via-gold/70 to-transparent;
+  }
+  .gold-hairline-v {
+    @apply w-px bg-gradient-to-b from-transparent via-gold/60 to-transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

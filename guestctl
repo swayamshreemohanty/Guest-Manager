@@ -1,0 +1,854 @@
+#!/usr/bin/env bash
+# guestctl — install and run Guest Manager with Docker Compose.
+# Run from a checkout of the repository:  sudo ./guestctl install   (Linux)
+#                                         ./guestctl install        (macOS, Docker Desktop)
+set -euo pipefail
+
+VERSION="0.1.0"
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OS="$(uname -s)"
+if [[ "$OS" == "Darwin" ]]; then
+  # macOS (Docker Desktop): no root, config lives in your home directory.
+  CONF_DIR="${GUEST_CONF_DIR:-$HOME/.guest-manager}"
+  PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:/opt/homebrew/bin"
+else
+  CONF_DIR="${GUEST_CONF_DIR:-/etc/guest-manager}"
+fi
+ENV_FILE="$CONF_DIR/guest-manager.env"
+BACKUP_DIR="${GUEST_BACKUP_DIR:-$APP_DIR/backups}"
+
+c_gold=$'\e[33m'; c_red=$'\e[31m'; c_green=$'\e[32m'; c_off=$'\e[0m'
+info() { printf '%s==>%s %s\n' "$c_gold" "$c_off" "$*"; }
+ok()   { printf '%s ✓%s %s\n' "$c_green" "$c_off" "$*"; }
+die()  { printf '%s ✗ %s%s\n' "$c_red" "$*" "$c_off" >&2; exit 1; }
+
+usage() {
+  cat <<EOF
+guestctl $VERSION — Guest Manager installer and control script
+
+Usage: guestctl <command> [options]
+
+  install [--advanced] [--non-interactive] [--db bundled|external] [--db-url URL]
+          [--url URL] [--admin-name N] [--admin-email E] [--admin-password P]
+          [--timezone TZ] [--region CC]
+          [--base-path /PATH]                 URL path the app lives under (default
+                                             /guest_manager; "none" for the site root)
+          [--proxy] [--port N] [--bind ADDR]  Guided install. --proxy: other web apps
+                                             share this machine; listens on 127.0.0.1
+                                             on a free port for your reverse proxy
+  proxy [install]                            Write the nginx config; 'install' links it into
+                                             nginx, tests it and reloads nginx
+  hosts add | remove | status                Manage this install's name in /etc/hosts
+  domain <https://name[/path]> [--yes] [--dry-run]
+                                             Move to another address (e.g. a real domain):
+                                             config, cookies, nginx config, /etc/hosts, restart
+  rebuild                                    Rebuild the images and restart (after changing BASE_PATH)
+  start | stop | restart                     Start or stop the containers
+  status                                     Health, schema version
+  logs [service]                             Follow logs
+  update                                     Back up, pull, rebuild, migrate, restart
+  migrate up | down N | version | force N    Run database migrations by hand
+  admin create <email> [name]                Add an admin (asks for the password)
+  admin reset-password <email>               Set a new password (reactivates the account)
+  backup                                     pg_dump + media into one archive
+  restore <file>                             Restore an archive made by backup
+  config                                     Edit and validate the env file
+  uninstall [--purge]                        Remove containers (--purge deletes data)
+  version                                    Print the script version
+EOF
+}
+
+env_get() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
+
+profiles() {
+  if [[ "$(env_get DB_MODE)" == "bundled" ]]; then echo "bundled"; else echo ""; fi
+}
+
+dc() {
+  [[ -f "$ENV_FILE" ]] || die "not installed: $ENV_FILE missing (run guestctl install)"
+  COMPOSE_PROFILES="$(profiles)" docker compose --project-directory "$APP_DIR" \
+    -f "$APP_DIR/docker-compose.yml" --env-file "$ENV_FILE" "$@"
+}
+
+need_root() {
+  if [[ "$OS" == "Darwin" ]]; then
+    [[ $EUID -ne 0 ]] || die "on macOS run without sudo: ./guestctl $*"
+    return
+  fi
+  [[ $EUID -eq 0 ]] || die "run as root (sudo ./guestctl $*)"
+}
+
+check_host() {
+  info "Checking host"
+  [[ "$OS" == "Linux" || "$OS" == "Darwin" ]] || info "Unsupported OS $OS: continuing, but only Linux (servers) and macOS (Docker Desktop) are supported"
+  if [[ "$OS" == "Darwin" ]] && ! command -v docker >/dev/null; then
+    if [[ ! -d /Applications/Docker.app ]]; then
+      command -v brew >/dev/null \
+        || die "Docker Desktop is needed. Install it from https://www.docker.com/products/docker-desktop, open it once, then run this again"
+      read -r -p "Docker Desktop is needed. Install it now with Homebrew? [Y/n] " a
+      [[ ! "$a" =~ ^[Nn]$ ]] || die "Docker Desktop is required"
+      info "Installing Docker Desktop (a few minutes)"
+      brew install --cask docker || die "could not install Docker Desktop"
+    fi
+    PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"
+  fi
+  if [[ "$OS" == "Linux" ]] && ! command -v docker >/dev/null; then
+    read -r -p "Docker is not installed. Install it now with get.docker.com? [y/N] " a
+    [[ "$a" =~ ^[Yy]$ ]] || die "Docker is required"
+    curl -fsSL https://get.docker.com | sh
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    if [[ "$OS" == "Darwin" ]]; then
+      info "Starting Docker Desktop (the first start can take a minute; accept any terms it shows)"
+      open -a Docker 2>/dev/null || true
+      wait_for_docker 240 || die "Docker Desktop did not finish starting. Open it, wait for \"Engine running\", then run this again"
+    else
+      as_root systemctl start docker 2>/dev/null || true
+      wait_for_docker 30 || die "Docker is installed but not running. Start it with: sudo systemctl start docker"
+    fi
+  fi
+  docker compose version >/dev/null 2>&1 || die "Docker Compose plugin is required (docker compose)"
+  ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null || echo '?')"
+  local free_mb
+  free_mb=$(df -Pm "$APP_DIR" | awk 'NR==2{print $4}')
+  (( free_mb > 2048 )) || die "need at least 2 GB free disk (have ${free_mb} MB)"
+  ok "Disk: ${free_mb} MB free"
+}
+
+port_busy() {
+  local p=$1
+  if command -v ss >/dev/null && ss -ltn "( sport = :$p )" | grep -q LISTEN; then return 0; fi
+  if command -v lsof >/dev/null && lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then return 0; fi
+  return 1
+}
+free_port() { local p=$1; while port_busy "$p"; do p=$((p + 1)); done; echo "$p"; }
+
+# norm_base PATH: "", "/", "none" -> "" (site root); "guests/" -> "/guests".
+norm_base() {
+  local b=$1
+  case "$b" in ""|/|none|NONE) echo ""; return ;; esac
+  b="/${b#/}"; b="${b%/}"
+  [[ "$b" =~ ^/[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$ ]] \
+    || die "invalid URL path '$1' (use letters, digits and . _ ~ - separated by /)"
+  echo "$b"
+}
+
+NGINX_CONF="$CONF_DIR/nginx-guest-manager.conf"
+
+# write_nginx_conf HOST PORT: the whole host goes to the app, which removes its own
+# path prefix. Local names and public names use the same plain-HTTP block; for a
+# public name run certbot afterwards to add HTTPS.
+write_nginx_conf() {
+  local host=$1 port=$2
+  mkdir -p "$CONF_DIR"
+  cat > "$NGINX_CONF" <<NGINX
+# Written by guestctl. Install and reload with:  ./guestctl proxy install
+server {
+    listen 80;
+    server_name $host;
+    client_max_body_size 100m;
+
+    location / {
+        proxy_pass http://127.0.0.1:$port;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_buffering off;
+        proxy_read_timeout 24h;
+    }
+}
+NGINX
+}
+
+# nginx_conf_dir: the folder nginx reads extra server blocks from, if we can find it.
+nginx_conf_dir() {
+  local d brew_prefix=""
+  command -v brew >/dev/null && brew_prefix=$(brew --prefix 2>/dev/null || true)
+  for d in /etc/nginx/conf.d "$brew_prefix/etc/nginx/servers" /opt/homebrew/etc/nginx/servers /usr/local/etc/nginx/servers; do
+    if [[ -d "$d" ]]; then echo "$d"; return; fi
+  done
+}
+
+# proxy_install: link the generated config into nginx's folder, test it, reload nginx.
+# install_nginx: install nginx with the system package manager (asks first).
+install_nginx() {
+  local a=""
+  if [[ "$NONINTERACTIVE" != 1 ]]; then
+    read -r -p "nginx is needed. Install it now? [Y/n] " a
+    [[ ! "$a" =~ ^[Nn]$ ]] || return 1
+  fi
+  info "Installing nginx"
+  if [[ "$OS" == "Darwin" ]]; then
+    command -v brew >/dev/null || return 1
+    brew install nginx
+  elif command -v apt-get >/dev/null; then as_root apt-get install -y nginx
+  elif command -v dnf >/dev/null; then as_root dnf install -y nginx
+  elif command -v yum >/dev/null; then as_root yum install -y nginx
+  else return 1; fi
+}
+
+# fix_brew_sample_site: Homebrew's nginx ships a sample site on port 8080 that stops
+# nginx from starting when another program holds that port. Move it (backup kept).
+fix_brew_sample_site() {
+  [[ "$OS" == "Darwin" ]] && command -v brew >/dev/null || return 0
+  local f; f="$(brew --prefix)/etc/nginx/nginx.conf"
+  grep -q "listen       8080;" "$f" 2>/dev/null && port_busy 8080 || return 0
+  local np; np=$(free_port 8089)
+  sed -i.bak "s/listen       8080;/listen       $np;/" "$f"
+  info "Moved nginx's unused sample site from port 8080 to $np (backup: $f.bak)"
+}
+
+proxy_install() {
+  local bin dir link
+  bin=$(command -v nginx || true)
+  if [[ -z "$bin" ]] && install_nginx; then bin=$(command -v nginx || true); fi
+  fix_brew_sample_site
+  [[ -n "$bin" ]] || die "nginx is not installed. $([[ "$OS" == "Darwin" ]] && echo 'Install it with: brew install nginx' || echo 'Install it with: sudo apt install nginx (or your distro package manager)')"
+  dir=$(nginx_conf_dir)
+  [[ -n "$dir" ]] || die "could not find nginx's config folder. Copy $NGINX_CONF into it by hand, then: sudo nginx -t && sudo nginx -s reload"
+  link="$dir/guest-manager.conf"
+  info "Linking $link (asks for your password if needed)"
+  if [[ -w "$dir" ]]; then ln -sf "$NGINX_CONF" "$link"; else as_root ln -sf "$NGINX_CONF" "$link"; fi
+  # Try as yourself first (Homebrew's nginx is user-owned); fall back to root.
+  "$bin" -t >/dev/null 2>&1 || as_root "$bin" -t || die "nginx rejected the configuration; fix the problem above, then run ./guestctl proxy install again"
+  if pgrep -f 'nginx: master' >/dev/null; then
+    "$bin" -s reload 2>/dev/null || as_root "$bin" -s reload
+    ok "nginx reloaded"
+  else
+    info "Starting nginx"
+    if [[ "$OS" == "Darwin" ]] && command -v brew >/dev/null; then brew services restart nginx || true
+    else as_root systemctl enable --now nginx || true; fi
+    sleep 2
+    if pgrep -f 'nginx: master' >/dev/null; then ok "nginx started"
+    else
+      printf '%s ✗ nginx did not start. Check:  %s%s\n' "$c_red" "$(nginx_error_log_hint)" "$c_off"
+      if [[ "$OS" == "Darwin" ]] && grep -q "listen       8080;" "$(brew --prefix)/etc/nginx/nginx.conf" 2>/dev/null && port_busy 8080; then
+        echo "  Homebrew's sample site listens on port 8080, which another program is using."
+        echo "  Move it:  sed -i.bak 's/listen       8080;/listen       8089;/' $(brew --prefix)/etc/nginx/nginx.conf && brew services restart nginx"
+      fi
+      return 1
+    fi
+  fi
+}
+
+nginx_error_log_hint() {
+  if [[ "$OS" == "Darwin" ]]; then echo "tail $(brew --prefix 2>/dev/null)/var/log/nginx/error.log"; else echo "sudo journalctl -u nginx -n 30"; fi
+}
+
+print_proxy_next_steps() {
+  local host=$1
+  echo "  Install it and reload nginx:  ./guestctl proxy install"
+  echo "  (or copy it into nginx's config folder yourself, then: sudo nginx -t && sudo nginx -s reload)"
+  if is_local_name "$host"; then
+    if hosts_has "$host"; then ok "/etc/hosts already maps $host"; else echo "  /etc/hosts does not map $host yet:  ./guestctl hosts add"; fi
+  else
+    echo "  HTTPS: once DNS points here, run:  sudo certbot --nginx -d $host"
+  fi
+}
+
+cmd_proxy() {
+  [[ -f "$ENV_FILE" ]] || die "not installed: $ENV_FILE missing (run guestctl install)"
+  local sub=${1:-} host port
+  host=$(site_host); port=$(env_get WEB_PORT)
+  write_nginx_conf "$host" "$port"
+  ok "nginx config written: $NGINX_CONF"
+  case "$sub" in
+    install) proxy_install ;;
+    "") print_proxy_next_steps "$host" ;;
+    *) die "usage: guestctl proxy [install]" ;;
+  esac
+}
+
+# ---- local names (/etc/hosts) -------------------------------
+
+HOSTS_FILE=/etc/hosts
+
+# site_host: the hostname from PUBLIC_BASE_URL (no scheme, port or path).
+site_host() {
+  local u; u=$(env_get PUBLIC_BASE_URL); u=${u#*://}; u=${u%%/*}; echo "${u%%:*}"
+}
+
+# is_local_name NAME: true for names no public DNS knows (so /etc/hosts must supply them).
+is_local_name() {
+  local h=$1
+  if [[ "$h" =~ ^[0-9.]+$ || "$h" == *:* ]]; then return 1; fi
+  if [[ "$h" != *.* ]]; then return 0; fi
+  case "${h##*.}" in test|local|localhost|internal|lan|home|box) return 0 ;; esac
+  return 1
+}
+
+hosts_has() {
+  awk -v h="$1" '$1=="127.0.0.1" { for (i = 2; i <= NF; i++) if ($i == h) f = 1 } END { exit !f }' "$HOSTS_FILE" 2>/dev/null
+}
+
+hosts_has_ours() {
+  awk -v h="$1" '$1=="127.0.0.1" && $2==h && /# guest-manager/ { f = 1 } END { exit !f }' "$HOSTS_FILE" 2>/dev/null
+}
+
+as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
+
+hosts_add() {
+  local h=$1
+  if hosts_has "$h"; then ok "$h is already in $HOSTS_FILE"; return 0; fi
+  info "Adding $h to $HOSTS_FILE (asks for your password)"
+  if printf '127.0.0.1  %s  # guest-manager\n' "$h" | as_root tee -a "$HOSTS_FILE" >/dev/null; then
+    ok "$HOSTS_FILE: 127.0.0.1  $h"
+  else
+    printf '%s ✗ could not edit %s. Add this line yourself:  127.0.0.1  %s%s\n' "$c_red" "$HOSTS_FILE" "$h" "$c_off"
+    return 1
+  fi
+}
+
+# hosts_remove NAME: removes only the line guestctl added for NAME.
+hosts_remove() {
+  local h=$1 tmp
+  hosts_has_ours "$h" || return 0
+  tmp=$(mktemp)
+  awk -v h="$h" '!($1=="127.0.0.1" && $2==h && /# guest-manager/)' "$HOSTS_FILE" > "$tmp"
+  if as_root cp "$tmp" "$HOSTS_FILE"; then ok "Removed $h from $HOSTS_FILE"; else info "Could not edit $HOSTS_FILE; remove the $h line by hand"; fi
+  rm -f "$tmp"
+}
+
+cmd_hosts() {
+  [[ -f "$ENV_FILE" ]] || die "not installed: $ENV_FILE missing (run guestctl install)"
+  local sub=${1:-status} host; host=$(site_host)
+  is_local_name "$host" || die "$host is a public-looking name; point its DNS record at this machine instead of using /etc/hosts"
+  case "$sub" in
+    add) hosts_add "$host" ;;
+    remove) hosts_remove "$host" ;;
+    status) if hosts_has "$host"; then ok "$host -> 127.0.0.1 in $HOSTS_FILE"; else echo "$host is not in $HOSTS_FILE (run: ./guestctl hosts add)"; fi ;;
+    *) die "usage: guestctl hosts add | remove | status" ;;
+  esac
+}
+
+
+region_for_tz() {
+  case "$1" in
+    Asia/Kolkata|Asia/Calcutta) echo IN ;;
+    Europe/Amsterdam) echo NL ;;
+    America/*) echo US ;;
+    Europe/London) echo GB ;;
+    *) echo IN ;;
+  esac
+}
+
+ask() { # ask VAR "Prompt" default [secret]
+  local __var=$1 prompt=$2 def=${3:-} secret=${4:-} val
+  if [[ -n "${!__var:-}" ]]; then return; fi
+  if [[ "$NONINTERACTIVE" == 1 ]]; then printf -v "$__var" '%s' "$def"; return; fi
+  if [[ -n "$secret" ]]; then read -r -s -p "$prompt: " val; echo; else read -r -p "$prompt [${def}]: " val; fi
+  printf -v "$__var" '%s' "${val:-$def}"
+}
+
+# ask_new_password VAR "Prompt": hidden prompt typed twice, min 8 characters.
+# Skipped when VAR is already set (flag). Never echoes or logs the value.
+ask_new_password() {
+  local __var=$1 prompt=$2 a b
+  if [[ -n "${!__var:-}" ]]; then
+    local given=${!__var}
+    (( ${#given} >= 8 )) || die "password must be at least 8 characters"
+    return
+  fi
+  [[ "$NONINTERACTIVE" == 1 ]] && die "--admin-password is required with --non-interactive"
+  while true; do
+    read -r -s -p "$prompt: " a; echo
+    read -r -s -p "Type it again: " b; echo
+    if [[ "$a" != "$b" ]]; then echo "Passwords do not match, try again."; continue; fi
+    if (( ${#a} < 8 )); then echo "At least 8 characters, try again."; continue; fi
+    break
+  done
+  printf -v "$__var" '%s' "$a"
+}
+
+# admin_cli ARGS...: run `guest-manager admin ...` in a one-off api container,
+# passing stdin through (the password).
+admin_cli() { dc run --rm --no-deps -T api admin "$@"; }
+
+cmd_admin() {
+  need_root admin
+  local sub=${1:-} email=${2:-} name=${3:-Admin} pw=""
+  [[ -n "$email" && ( "$sub" == create || "$sub" == reset-password ) ]] \
+    || die "usage: guestctl admin create <email> [name] | reset-password <email>"
+  NONINTERACTIVE=0
+  ask_new_password pw "New password for $email (min 8 chars)"
+  if [[ "$sub" == create ]]; then
+    printf '%s\n' "$pw" | admin_cli create --name "$name" --email "$email"
+  else
+    printf '%s\n' "$pw" | admin_cli reset-password --email "$email"
+  fi
+}
+
+# ask_adv VAR PROMPT DEFAULT: asked only with --advanced; otherwise the default is used.
+ask_adv() {
+  if [[ "$ADVANCED" == 1 ]]; then ask "$@"
+  elif [[ -z "${!1:-}" ]]; then printf -v "$1" '%s' "$3"; fi
+}
+
+# lan_ip: this machine's address on the local network (empty if unknown).
+lan_ip() {
+  local ip=""
+  if [[ "$OS" == "Darwin" ]]; then
+    ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)
+  else
+    ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+  fi
+  echo "$ip"
+}
+
+# wait_for_docker SECONDS: poll until the Docker engine answers.
+wait_for_docker() {
+  local n=$(( $1 / 3 )) i
+  for ((i = 0; i < n; i++)); do
+    docker info >/dev/null 2>&1 && return 0
+    sleep 3
+  done
+  return 1
+}
+
+rand_hex() { openssl rand -hex "$1" 2>/dev/null || head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+cmd_install() {
+  need_root install
+  NONINTERACTIVE=0
+  local DB_MODE="" DB_URL="" SITE_URL="" ADMIN_NAME="" ADMIN_EMAIL="" ADMIN_PASSWORD="" TZ_SEL="" REGION=""
+  local ADVANCED=0 PROXY=0 PORT_SEL="${WEB_PORT:-}" BIND_SEL="${WEB_BIND:-}" BASE_SEL="${BASE_PATH:-}" a=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --non-interactive) NONINTERACTIVE=1 ;;
+      --db) DB_MODE=$2; shift ;;
+      --db-url) DB_URL=$2; shift ;;
+      --url) SITE_URL=$2; shift ;;
+      --admin-name) ADMIN_NAME=$2; shift ;;
+      --admin-email) ADMIN_EMAIL=$2; shift ;;
+      --admin-password) ADMIN_PASSWORD=$2; shift ;;
+      --timezone) TZ_SEL=$2; shift ;;
+      --region) REGION=$2; shift ;;
+      --advanced) ADVANCED=1 ;;
+      --proxy) PROXY=1 ;;
+      --port) PORT_SEL=$2; shift ;;
+      --bind) BIND_SEL=$2; shift ;;
+      --base-path) BASE_SEL=$2; shift ;;
+      *) die "unknown option $1" ;;
+    esac
+    shift
+  done
+  [[ -f "$ENV_FILE" ]] && die "already installed ($ENV_FILE exists). Use guestctl update or uninstall first."
+  check_host
+
+  local host_tz
+  host_tz=$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null \
+    || readlink /etc/localtime 2>/dev/null | sed 's#.*/zoneinfo/##' || true)
+  [[ -n "$host_tz" ]] || host_tz=Asia/Kolkata
+  local lan default_host=localhost
+  lan=$(lan_ip)
+  # A server is opened from other machines, so default to its address; a desktop to localhost.
+  [[ "$OS" == "Linux" && -n "$lan" ]] && default_host=$lan
+
+  # How the app is exposed: its own port, or localhost-only behind a shared proxy.
+  if [[ "$ADVANCED" == 1 && "$PROXY" == 0 && "$NONINTERACTIVE" == 0 && -z "$BIND_SEL" && -z "$PORT_SEL" ]]; then
+    read -r -p "Do other web apps share this machine, with nginx routing by hostname? [y/N] " a
+    if [[ "$a" =~ ^[Yy]$ ]]; then PROXY=1; fi
+  fi
+  if [[ "$PROXY" == 1 && -z "$BIND_SEL" ]]; then BIND_SEL=127.0.0.1; fi
+  BIND_SEL=${BIND_SEL:-0.0.0.0}
+  if [[ -n "$PORT_SEL" ]]; then
+    if port_busy "$PORT_SEL"; then die "port $PORT_SEL is in use; choose another with --port"; fi
+  elif [[ "$PROXY" == 1 ]]; then
+    PORT_SEL=$(free_port 8480)
+  elif port_busy 80; then
+    PORT_SEL=$(free_port 8480); info "Port 80 is in use; using port $PORT_SEL instead"
+  else
+    PORT_SEL=80
+  fi
+  ok "App will listen on $BIND_SEL:$PORT_SEL"
+
+  local web_suffix=""; [[ "$PORT_SEL" != 80 ]] && web_suffix=":$PORT_SEL"
+  if [[ "$PROXY" == 1 ]]; then
+    ask SITE_URL "Public address your proxy will serve (e.g. https://guests.example.com)" "http://guests.test"
+  else
+    ask_adv SITE_URL "Site URL or IP" "http://$default_host$web_suffix"
+  fi
+  # SITE_URL is just scheme://host[:port]; a path typed into it becomes the base path.
+  local origin extra
+  origin=$(printf '%s' "$SITE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')
+  extra=${SITE_URL#"$origin"}; extra=${extra%/}
+  if [[ -n "$extra" && -z "$BASE_SEL" ]]; then BASE_SEL=$extra; fi
+  SITE_URL=$origin
+  ask_adv BASE_SEL "URL path so several apps can share this address (\"none\" for the site root)" "/guest_manager"
+  BASE_SEL=$(norm_base "$BASE_SEL")
+  local APP_URL="$SITE_URL$BASE_SEL"
+  # Behind a proxy only the public origin may sign in. Otherwise also accept this
+  # machine's own addresses, so localhost and a phone on the same network both work.
+  local ORIGINS="$SITE_URL" o
+  if [[ "$PROXY" == 0 && "$SITE_URL" == http://* ]]; then
+    for o in "http://localhost$web_suffix" "http://127.0.0.1$web_suffix" ${lan:+"http://$lan$web_suffix"}; do
+      [[ ",$ORIGINS," == *",$o,"* ]] || ORIGINS="$ORIGINS,$o"
+    done
+  fi
+  ask ADMIN_NAME "Your name" "Admin"
+  ask ADMIN_EMAIL "Your email (you sign in with it)" ""
+  [[ -n "$ADMIN_EMAIL" ]] || die "admin email is required"
+  ask_new_password ADMIN_PASSWORD "Choose a password (min 8 characters)"
+  ask_adv TZ_SEL "Timezone" "$host_tz"
+  ask_adv REGION "Default country for numbers without a country code" "$(region_for_tz "$TZ_SEL")"
+  ask_adv DB_MODE "Database: bundled or external" "bundled"
+
+  local PG_PASS="" PG_USER=guests PG_DB=guests
+  case "$DB_MODE" in
+    bundled)
+      PG_PASS=$(rand_hex 16)
+      DB_URL="postgres://$PG_USER:$PG_PASS@db:5432/$PG_DB?sslmode=disable" ;;
+    external)
+      if [[ -z "$DB_URL" ]]; then
+        local h p d u pw ssl
+        ask h "Postgres host" "localhost"; ask p "Port" "5432"; ask d "Database" "guests"
+        ask u "User" "guests"; ask pw "Password" "" secret; ask ssl "SSL mode" "require"
+        DB_URL="postgres://$u:$pw@$h:$p/$d?sslmode=$ssl"
+      fi
+      info "Testing database connection"
+      docker run --rm postgres:16-alpine psql "$DB_URL" -tAc \
+        "select current_setting('server_version_num')::int >= 140000, has_database_privilege(current_database(),'CREATE')" \
+        | grep -q '^t|t$' || die "cannot connect, Postgres < 14, or user cannot create tables"
+      ok "External database reachable" ;;
+    *) die "database must be bundled or external" ;;
+  esac
+
+  info "Writing $ENV_FILE"
+  mkdir -p "$CONF_DIR"; umask 077
+  cat > "$ENV_FILE" <<EOF
+# Written by guestctl $VERSION on $(date +%Y-%m-%dT%H:%M:%S%z)
+APP_ENV=production
+DB_MODE=$DB_MODE
+DATABASE_URL=$DB_URL
+POSTGRES_DB=$PG_DB
+POSTGRES_USER=$PG_USER
+POSTGRES_PASSWORD=$PG_PASS
+MIGRATE_ON_START=true
+JWT_SECRET=$(rand_hex 32)
+JWT_TTL=168h
+COOKIE_SECURE=$([[ "$SITE_URL" == https://* ]] && echo true || echo false)
+# The first admin is created in the database by guestctl install; its
+# password is not stored here. Use guestctl admin reset-password to change it.
+WEB_BIND=$BIND_SEL
+WEB_PORT=$PORT_SEL
+BASE_PATH=$BASE_SEL
+PUBLIC_BASE_URL=$APP_URL
+CORS_ORIGINS=$ORIGINS
+TZ=$TZ_SEL
+DEFAULT_REGION=$REGION
+WHATSAPP_MODE=whatsmeow
+SEND_RATE_PER_HOUR=150
+QUIET_HOURS=21:30-08:00
+SWAGGER_ENABLED=true
+EOF
+  chmod 600 "$ENV_FILE"
+  if [[ -e "$APP_DIR/.env" && ! -L "$APP_DIR/.env" ]]; then
+    mv "$APP_DIR/.env" "$APP_DIR/.env.dev-backup"
+    info "Existing .env moved to .env.dev-backup"
+  fi
+  ln -sf "$ENV_FILE" "$APP_DIR/.env"
+  ok "Config written"
+
+  info "Building and starting containers"
+  dc up -d --build || die "the containers did not start. Fix the problem above, then run './guestctl uninstall --purge' and install again"
+  wait_ready
+  ok "Database migrated to version $(schema_version)"
+  info "Creating the first admin"
+  printf '%s\n' "$ADMIN_PASSWORD" | admin_cli create --name "$ADMIN_NAME" --email "$ADMIN_EMAIL" \
+    || die "could not create the admin; run: sudo ./guestctl admin create $ADMIN_EMAIL"
+  unset ADMIN_PASSWORD
+  cat <<EOF
+
+${c_green}Guest Manager is running.${c_off}
+  App:      $APP_URL
+  Swagger:  $APP_URL/swagger/index.html
+  Sign in:  $ADMIN_EMAIL
+
+Next step: Settings → WhatsApp → scan the QR code from WhatsApp → Linked devices.
+EOF
+  if [[ "$PROXY" == 0 && -n "$lan" && "$SITE_URL" == http://* ]]; then
+    echo "From another device on the same network:  http://$lan$web_suffix$BASE_SEL"
+  fi
+  if [[ "$PROXY" == 1 ]]; then
+    local pxhost="${SITE_URL#*://}"; pxhost="${pxhost%%:*}"
+    write_nginx_conf "$pxhost" "$PORT_SEL"
+    if is_local_name "$pxhost"; then hosts_add "$pxhost" || true; fi
+    cat <<EOF
+
+The app only listens on 127.0.0.1:$PORT_SEL, so it is reachable through nginx only.
+nginx config written: $NGINX_CONF
+EOF
+    if [[ "$NONINTERACTIVE" == 0 ]]; then
+      read -r -p "Install the nginx route and reload nginx now? [Y/n] " a
+      if [[ ! "$a" =~ ^[Nn]$ ]]; then proxy_install || true; fi
+    else
+      echo "Install it with:  ./guestctl proxy install"
+    fi
+    echo
+    echo "Then open:  $APP_URL"
+    if ! is_local_name "$pxhost"; then echo "HTTPS (public names): sudo certbot --nginx -d $pxhost"; fi
+  fi
+}
+
+wait_ready() {
+  info "Waiting for the API to become ready"
+  for _ in $(seq 1 60); do
+    if dc exec -T web wget -qO- http://api:8080/readyz >/dev/null 2>&1; then ok "API ready"; return; fi
+    sleep 2
+  done
+  dc logs --tail=50 api; die "API did not become ready"
+}
+
+schema_version() { dc run --rm --no-deps api migrate version 2>/dev/null | grep -o 'version [0-9]*' | awk '{print $2}'; }
+
+cmd_status() {
+  dc ps
+  if dc exec -T web wget -qO- http://api:8080/readyz >/dev/null 2>&1; then ok "API ready, database reachable"; else printf '%s ✗ API not ready%s\n' "$c_red" "$c_off"; fi
+  echo "Schema: $(dc run --rm --no-deps api migrate version 2>/dev/null || echo unknown)"
+}
+
+cmd_backup() {
+  mkdir -p "$BACKUP_DIR"
+  local ts tmp out
+  ts=$(date +%Y%m%d-%H%M%S); tmp=$(mktemp -d); out="$BACKUP_DIR/guest-manager-$ts.tar.gz"
+  info "Dumping database"
+  if [[ "$(env_get DB_MODE)" == "bundled" ]]; then
+    dc exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$tmp/db.dump"
+  else
+    docker run --rm postgres:16-alpine pg_dump -Fc "$(env_get DATABASE_URL)" > "$tmp/db.dump"
+  fi
+  info "Copying media"
+  docker run --rm -v guest-manager_media:/media:ro -v "$tmp:/out" alpine tar -czf /out/media.tar.gz -C /media .
+  tar -czf "$out" -C "$tmp" .
+  rm -r "$tmp"
+  ok "Backup written to $out"
+}
+
+cmd_restore() {
+  local file=${1:-}; [[ -f "$file" ]] || die "usage: guestctl restore <archive>"
+  read -r -p "This replaces the current database and media. Continue? [y/N] " a
+  [[ "$a" =~ ^[Yy]$ ]] || exit 1
+  local tmp; tmp=$(mktemp -d); tar -xzf "$file" -C "$tmp"
+  dc stop api
+  if [[ "$(env_get DB_MODE)" == "bundled" ]]; then
+    dc exec -T db sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$tmp/db.dump"
+  else
+    docker run --rm -i postgres:16-alpine pg_restore --clean --if-exists -d "$(env_get DATABASE_URL)" < "$tmp/db.dump"
+  fi
+  docker run --rm -v guest-manager_media:/media -v "$tmp:/in:ro" alpine sh -c 'tar -xzf /in/media.tar.gz -C /media && chown -R 65532:65532 /media'
+  rm -r "$tmp"
+  dc start api; ok "Restored from $file"
+}
+
+cmd_update() {
+  cmd_backup
+  info "Pulling latest code"
+  git -C "$APP_DIR" pull --ff-only
+  dc up -d --build
+  wait_ready
+  ok "Updated; schema version $(schema_version)"
+}
+
+cmd_migrate() {
+  [[ $# -ge 1 ]] || die "usage: guestctl migrate up | down N | version | force N"
+  dc run --rm --no-deps api migrate "$@"
+}
+
+# offer_certbot HOST: get an HTTPS certificate for a public name through nginx.
+offer_certbot() {
+  local host=$1 a=""
+  if ! command -v certbot >/dev/null; then
+    if [[ "$OS" == "Linux" ]] && command -v apt-get >/dev/null && [[ "$NONINTERACTIVE" != 1 ]]; then
+      read -r -p "certbot is needed for HTTPS. Install it now? [Y/n] " a
+      [[ "$a" =~ ^[Nn]$ ]] || as_root apt-get install -y certbot python3-certbot-nginx || true
+    fi
+    if ! command -v certbot >/dev/null; then
+      echo "Install certbot, then run:  sudo certbot --nginx -d $host"
+      return 0
+    fi
+  fi
+  if [[ "$NONINTERACTIVE" == 1 ]]; then echo "Get the certificate with:  sudo certbot --nginx -d $host"; return 0; fi
+  read -r -p "Get the HTTPS certificate for $host now? (DNS must point here; ports 80 and 443 must be open) [Y/n] " a
+  if [[ ! "$a" =~ ^[Nn]$ ]]; then
+    as_root certbot --nginx -d "$host" || echo "certbot did not finish. Fix the problem above, then run:  sudo certbot --nginx -d $host"
+  else
+    echo "Later, run:  sudo certbot --nginx -d $host"
+  fi
+}
+
+# env_set KEY VALUE: replace KEY in the env file, or append it. Keeps the file's mode.
+env_set() {
+  local tmp; tmp=$(mktemp)
+  K="$1" V="$2" awk '
+    BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"] }
+    index($0, k "=") == 1 { if (!done) print k "=" v; done = 1; next }
+    { print }
+    END { if (!done) print k "=" v }' "$ENV_FILE" > "$tmp"
+  cat "$tmp" > "$ENV_FILE"
+  rm -f "$tmp"
+}
+
+# domain ADDRESS [--yes] [--dry-run]: move this install to another address, e.g.
+# a real domain. Updates the config, the nginx config and /etc/hosts, then restarts.
+cmd_domain() {
+  need_root domain
+  [[ -f "$ENV_FILE" ]] || die "not installed: $ENV_FILE missing (run guestctl install)"
+  local arg="" yes=0 dry=0
+  NONINTERACTIVE=${NONINTERACTIVE:-0}
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --yes|-y) yes=1; NONINTERACTIVE=1 ;;
+      --dry-run) dry=1 ;;
+      -*) die "unknown option $1" ;;
+      *) arg=$1 ;;
+    esac
+    shift
+  done
+  [[ -n "$arg" ]] || die "usage: guestctl domain <https://name[/path]> [--yes] [--dry-run]"
+
+  local scheme="" rest host hostname path="" origin
+  if [[ "$arg" == *://* ]]; then scheme=${arg%%://*}; rest=${arg#*://}; else rest=$arg; fi
+  host=${rest%%/*}; hostname=${host%%:*}
+  if [[ "$rest" == */* ]]; then path=/${rest#*/}; fi
+  [[ "$hostname" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || die "invalid hostname in '$arg'"
+  if [[ -z "$scheme" ]]; then
+    if is_local_name "$hostname"; then scheme=http; else scheme=https; fi
+  fi
+  [[ "$scheme" == http || "$scheme" == https ]] || die "scheme must be http or https"
+  if [[ "$scheme" == https ]] && is_local_name "$hostname"; then
+    die "$hostname is a local name and has no public certificate; use http://$hostname"
+  fi
+  origin="$scheme://$host"
+
+  local old_base old_host old_url port bind new_base proxy_mode=0 rebuild=0 secure=false a=""
+  old_base=$(env_get BASE_PATH); old_host=$(site_host); old_url=$(env_get PUBLIC_BASE_URL)
+  port=$(env_get WEB_PORT); bind=$(env_get WEB_BIND); port=${port:-80}
+  [[ "$bind" == 127.0.0.1 ]] && proxy_mode=1
+  # HTTPS, or an app that is not on port 80, needs nginx in front (port 80/443 -> the app).
+  local switch=0 new_port=$port origins=$origin
+  if [[ "$scheme" == https || "$port" != 80 ]]; then
+    if ((!proxy_mode)); then switch=1; proxy_mode=1; [[ "$port" == 80 ]] && new_port=$(free_port 8480); fi
+  fi
+  if ((!proxy_mode)); then
+    # Direct on port 80: also keep this machine's own addresses working.
+    local lan o; lan=$(lan_ip)
+    for o in http://localhost http://127.0.0.1 ${lan:+"http://$lan"}; do
+      [[ ",$origins," == *",$o,"* ]] || origins="$origins,$o"
+    done
+  fi
+  new_base=$old_base
+  if [[ -n "${path%/}" ]]; then new_base=$(norm_base "$path"); fi
+  [[ "$new_base" != "$old_base" ]] && rebuild=1
+  [[ "$scheme" == https ]] && secure=true
+  local new_url="$origin$new_base"
+
+  cat <<PLAN
+
+Change address
+  from  $old_url
+  to    $new_url
+
+  PUBLIC_BASE_URL=$new_url
+  CORS_ORIGINS=$origins
+  COOKIE_SECURE=$secure
+$( ((rebuild)) && echo "  BASE_PATH=$new_base   (images are rebuilt)" )
+$( ((switch)) && echo "  WEB_BIND=127.0.0.1, WEB_PORT=$new_port   (the app moves behind nginx; only nginx can reach it)" )
+$( ((proxy_mode)) && echo "  nginx config: $NGINX_CONF for $hostname -> 127.0.0.1:$new_port" )
+$( is_local_name "$old_host" && hosts_has_ours "$old_host" && [[ "$old_host" != "$hostname" ]] && echo "  /etc/hosts: remove $old_host" )
+$( is_local_name "$hostname" && echo "  /etc/hosts: add $hostname" )
+PLAN
+  if ((dry)); then echo "Dry run: nothing was changed."; return 0; fi
+  if ((!yes)); then
+    read -r -p "Apply and restart? [y/N] " a
+    [[ "$a" =~ ^[Yy]$ ]] || { echo "Cancelled."; return 1; }
+  fi
+
+  # The old local name is read from the current config, so remove it first.
+  if is_local_name "$old_host" && [[ "$old_host" != "$hostname" ]]; then hosts_remove "$old_host" || true; fi
+  env_set PUBLIC_BASE_URL "$new_url"
+  env_set CORS_ORIGINS "$origins"
+  env_set COOKIE_SECURE "$secure"
+  if ((switch)); then env_set WEB_BIND 127.0.0.1; env_set WEB_PORT "$new_port"; fi
+  ((rebuild)) && env_set BASE_PATH "$new_base"
+  ok "Config updated: $ENV_FILE"
+  if is_local_name "$hostname"; then hosts_add "$hostname" || true; fi
+  if ((proxy_mode)); then write_nginx_conf "$hostname" "$new_port"; ok "nginx config written: $NGINX_CONF"; fi
+
+  info "Restarting"
+  if ((rebuild)); then dc up -d --build --force-recreate; else dc up -d --force-recreate; fi
+  wait_ready
+  cat <<DONE
+
+${c_green}Now served at $new_url${c_off}
+DONE
+  if ((proxy_mode)); then
+    a=""
+    if ((!yes)); then read -r -p "Install the nginx route and reload nginx now? [Y/n] " a; fi
+    if [[ ! "$a" =~ ^[Nn]$ ]]; then proxy_install || echo "Finish later with:  ./guestctl proxy install"; else echo "Later, run:  ./guestctl proxy install"; fi
+    if [[ "$scheme" == https ]]; then
+      echo "Cookies are secure-only now, so sign-in needs HTTPS to work."
+      offer_certbot "$hostname"
+    fi
+  fi
+  if ! is_local_name "$hostname"; then
+    echo "Make sure DNS has an A record  $hostname -> this server's public IP"
+    [[ "$scheme" == https ]] && echo "and that ports 80 and 443 reach this machine (certbot needs both)."
+  fi
+}
+
+cmd_config() {
+  ${EDITOR:-vi} "$ENV_FILE"
+  for k in DATABASE_URL JWT_SECRET PUBLIC_BASE_URL; do
+    [[ -n "$(env_get "$k")" ]] || die "$k is empty in $ENV_FILE"
+  done
+  ok "Config looks valid. Run guestctl restart to apply."
+}
+
+cmd_uninstall() {
+  need_root uninstall
+  if [[ "${1:-}" == "--purge" ]]; then
+    read -r -p "Delete ALL data (database volume and media)? Type 'purge' to confirm: " a
+    [[ "$a" == "purge" ]] || exit 1
+    local ph; ph=$(site_host)
+    is_local_name "$ph" && hosts_remove "$ph" || true
+    dc down -v
+    local nd; nd=$(nginx_conf_dir)
+    if [[ -n "$nd" && -L "$nd/guest-manager.conf" ]]; then
+      as_root rm -f "$nd/guest-manager.conf" && info "Removed the nginx route; reload nginx to apply"
+    fi
+    rm -f "$ENV_FILE" "$APP_DIR/.env" "$NGINX_CONF"
+  else
+    dc down
+  fi
+  ok "Uninstalled"
+}
+
+main() {
+  local cmd=${1:-help}; shift || true
+  case "$cmd" in
+    install) cmd_install "$@" ;;
+    start) dc up -d ;;
+    stop) dc stop ;;
+    restart) dc up -d --force-recreate ;;   # recreate so env-file changes apply
+    status) cmd_status ;;
+    logs) dc logs -f --tail=200 "$@" ;;
+    update) cmd_update ;;
+    migrate) cmd_migrate "$@" ;;
+    admin) cmd_admin "$@" ;;
+    proxy) cmd_proxy "$@" ;;
+    hosts) cmd_hosts "$@" ;;
+    domain) cmd_domain "$@" ;;
+    rebuild) dc up -d --build --force-recreate ;;
+    backup) cmd_backup ;;
+    restore) cmd_restore "$@" ;;
+    config) cmd_config ;;
+    uninstall) cmd_uninstall "$@" ;;
+    version) echo "guestctl $VERSION" ;;
+    help|-h|--help) usage ;;
+    *) usage; exit 1 ;;
+  esac
+}
+
+main "$@"
