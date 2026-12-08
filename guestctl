@@ -440,6 +440,12 @@ wait_for_docker() {
 
 rand_hex() { openssl rand -hex "$1" 2>/dev/null || head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
+# Shown when install is run on a machine that already has a config file.
+die_installed() {
+  die "already installed ($ENV_FILE exists). Manage it with: sudo guestctl start | status | update.
+   To remove it first (this deletes all data): sudo guestctl uninstall --purge"
+}
+
 cmd_install() {
   need_root install
   NONINTERACTIVE=0
@@ -466,7 +472,7 @@ cmd_install() {
     esac
     shift
   done
-  [[ -f "$ENV_FILE" ]] && die "already installed ($ENV_FILE exists). Use guestctl update or uninstall first."
+  [[ ! -f "$ENV_FILE" ]] || die_installed
   check_host
   local APP_VER=dev
   if is_managed && ((BUILD)); then die "--build needs a source checkout; this install runs release images"; fi
@@ -1060,30 +1066,64 @@ cmd_config() {
 
 cmd_uninstall() {
   need_root uninstall
-  if [[ "${1:-}" == "--purge" ]]; then
-    read -r -p "Delete ALL data (database volume and media)? Type 'purge' to confirm: " a
-    [[ "$a" == "purge" ]] || exit 1
-    local ph; ph=$(site_host)
-    is_local_name "$ph" && hosts_remove "$ph" || true
-    dc down -v
-    local nd; nd=$(nginx_conf_dir)
-    if [[ -n "$nd" && -L "$nd/guest-manager.conf" ]]; then
-      as_root rm -f "$nd/guest-manager.conf" && info "Removed the nginx route; reload nginx to apply"
-    fi
-    rm -f "$ENV_FILE" "$APP_DIR/.env" "$NGINX_CONF"
-  else
+  local a=""
+  if [[ "${1:-}" != "--purge" ]]; then
     dc down
+    ok "Containers removed. Your data and config are kept."
+    echo "  Bring it back:        guestctl start"
+    echo "  Delete everything:    sudo guestctl uninstall --purge"
+    return
   fi
-  ok "Uninstalled"
+  read -r -p "Delete ALL data (database volume and media) and remove Guest Manager? Type 'purge' to confirm: " a
+  [[ "$a" == "purge" ]] || exit 1
+  local ph nd managed=0 dir
+  ph=$(site_host)
+  is_managed && managed=1
+  is_local_name "$ph" && hosts_remove "$ph" || true
+  nd=$(nginx_conf_dir)
+  if [[ -n "$nd" && -L "$nd/guest-manager.conf" ]]; then
+    as_root rm -f "$nd/guest-manager.conf" && info "Removed the nginx route; reload nginx to apply"
+  fi
+  info "Removing containers, volumes and images"
+  dc down -v --remove-orphans --rmi all || dc down -v --remove-orphans
+  rm -f "$ENV_FILE" "$APP_DIR/.env" "$NGINX_CONF"
+  rmdir "$CONF_DIR" 2>/dev/null || true
+  if ((managed)); then
+    # The installed copy of this script goes last; a running bash keeps reading it.
+    for dir in /usr/local/bin /opt/homebrew/bin ${GUEST_BIN_DIR:+"$GUEST_BIN_DIR"}; do
+      if [[ -L "$dir/guestctl" && "$(readlink "$dir/guestctl")" == "$APP_DIR/guestctl" ]]; then rm -f "$dir/guestctl"; fi
+    done
+    rm -f "$APP_DIR/docker-compose.yml" "$APP_DIR/RELEASE" "$APP_DIR/.env.dev-backup" "$APP_DIR"/*.prev "$APP_DIR/guestctl"
+    if [[ -n "$(ls -A "$APP_DIR/backups" 2>/dev/null)" ]]; then
+      info "Backups were kept in $APP_DIR/backups (delete that folder if you do not need them)"
+    else
+      rmdir "$APP_DIR/backups" 2>/dev/null || true
+      rmdir "$APP_DIR" 2>/dev/null || true
+    fi
+  fi
+  ok "Uninstalled. Guest Manager is removed from this machine."
 }
 
 main() {
   local cmd=${1:-help}; shift || true
+  # A downloaded guestctl that is neither a checkout nor the installed copy: hand every
+  # management command to the installed one instead of failing.
+  case "$cmd" in
+    install|help|-h|--help|version|_apply) ;;
+    *)
+      if ((!PIPED)) && ! in_source_tree && ! is_managed && [[ -x "$APP_HOME/guestctl" ]]; then
+        info "Using the installed copy: $APP_HOME/guestctl"
+        exec "$APP_HOME/guestctl" "$cmd" "$@"
+      fi ;;
+  esac
   case "$cmd" in
     install)
       # A downloaded or piped guestctl that is not a checkout or the installed copy:
       # fetch the release first. This never returns (it execs the installed copy).
-      if ! in_source_tree && ! is_managed; then bootstrap_install "$@"; fi
+      if ! in_source_tree && ! is_managed; then
+        [[ ! -f "$ENV_FILE" ]] || die_installed
+        bootstrap_install "$@"
+      fi
       cmd_install "$@" ;;
     _apply) cmd_apply "$@" ;;
     start) dc up -d ;;
