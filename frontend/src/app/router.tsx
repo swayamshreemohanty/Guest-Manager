@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router-dom'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
 import { BASE_PATH } from '@/app/basePath'
 import { AppShell } from '@/components/layout/AppShell'
 import { RequireAdmin, RequireAuth } from '@/components/layout/RequireAuth'
@@ -14,6 +14,7 @@ import SchedulePage from '@/features/campaigns/SchedulePage'
 import TemplatesPage from '@/features/templates/TemplatesPage'
 import ActivityPage from '@/features/campaigns/ActivityPage'
 import CallsPage from '@/features/calls/CallsPage'
+import EventLayout from '@/features/events/EventLayout'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -28,11 +29,18 @@ export const routes: RouteObject[] = [
       { index: true, element: <DashboardPage /> },
       { path: 'contacts', element: <ContactsPage /> },
       { path: 'events', element: <EventsPage /> },
-      { path: 'events/:id/guests', element: <GuestListPage /> },
+      {
+        path: 'events/:id',
+        element: <EventLayout />,
+        children: [
+          { index: true, element: <Navigate to="guests" replace /> },
+          { path: 'guests', element: <GuestListPage /> },
+          { path: 'calls', element: <CallsPage /> },
+        ],
+      },
       { path: 'templates', element: <TemplatesPage /> },
       { path: 'schedule', element: <SchedulePage /> },
       { path: 'activity', element: <ActivityPage /> },
-      { path: 'calls', element: <CallsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       {
         path: 'users',

@@ -9,12 +9,12 @@ body of its GitHub Release (see [docs/RELEASING.md](docs/RELEASING.md)).
 
 ### Added
 
-- **Call log:** a Calls page lists invited guests with a Call button (opens the phone dialer on
+- **Call log:** a Calls tab inside each event (Events → open an event → Guests | Calls) lists invited guests with a Call button (opens the phone dialer on
   mobile via `tel:`), a one-tap "log call" with an outcome (spoke, no answer, busy, call back
   later, wrong number) and an optional note, call history and undo. Guests split into "To call"
   and "Called". Per user, like guest lists. API: `GET /events/{id}/calls`,
   `POST|GET /invitations/{id}/calls`, `DELETE /calls/{id}` (migration 000007).
-- **Reminder button** on the guest list and Calls pages. It opens the send dialog locked to
+- **Reminder button** in the event header, on both the Guests and Calls tabs. It opens the send dialog locked to
   reminders, which only ever reach guests already invited.
 
 ### Changed

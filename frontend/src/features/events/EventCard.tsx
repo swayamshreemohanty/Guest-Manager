@@ -84,7 +84,7 @@ export function EventCard({ event, index, isAdmin, onEdit }: { event: GuestEvent
             </Button>
           )}
           <Button size="sm" asChild>
-            <Link to={`/events/${event.id}/guests`}>Guest list</Link>
+            <Link to={`/events/${event.id}`}>Open</Link>
           </Button>
         </CardFooter>
       </Card>

@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Check, Copy, History, Phone, Search } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useListCallGuestsQuery, useListGuestCallsQuery, useLogCallMutation, useUndoCallMutation } from '@/api/calls'
 import type { CallGuest, CallOutcome } from '@/api/types'
-import { EventSelect } from '@/components/EventSelect'
-import { PageHeader } from '@/components/PageHeader'
 import { ErrorNote, LoadingNote } from '@/components/StateNote'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,12 +10,10 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { formatShortDateTime } from '@/lib/datetime'
-import { useEventSelection } from '@/lib/useEventSelection'
 import { cn } from '@/lib/utils'
 import { useAppDispatch } from '@/store'
 import { errorToast, pushToast } from '@/store/uiSlice'
 import { filterCallGuests, OUTCOMES, outcomeLabel, splitCallGuests, telHref, type CallTab } from './callUtils'
-import { ReminderButton } from './ReminderButton'
 
 /** Pick what happened on the call; one tap logs it. */
 function LogCallDialog({ guest, onOpenChange }: { guest: CallGuest | null; onOpenChange: (o: boolean) => void }) {
@@ -155,8 +151,7 @@ function CallCard({ guest, onLog, onHistory }: { guest: CallGuest; onLog: () => 
 }
 
 export default function CallsPage() {
-  const [params] = useSearchParams()
-  const [eventId, setEventId] = useEventSelection(params.get('event') ?? '')
+  const { id: eventId = '' } = useParams()
   const { data: guests = [], isLoading, error } = useListCallGuestsQuery(eventId, { skip: !eventId })
   const [tab, setTab] = useState<CallTab>('to_call')
   const [query, setQuery] = useState('')
@@ -168,13 +163,8 @@ export default function CallsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Calls"
-        description="Phone the guests you invited, then log the call so nobody is called twice."
-        actions={<ReminderButton eventId={eventId} className="w-full sm:w-auto" />}
-      />
+      <p className="mb-4 text-sm text-muted-foreground">Phone the guests you invited, then log the call so nobody is called twice.</p>
       <div className="mb-4 space-y-3">
-        <EventSelect value={eventId} onChange={setEventId} className="w-full sm:w-72" />
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder="Search name or phone" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search guests" />

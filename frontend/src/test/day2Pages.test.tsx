@@ -98,12 +98,12 @@ describe('day-2 pages render', () => {
     expect(await screen.findByText('Annual Meetup')).toBeInTheDocument()
     expect(screen.getByText(/14 March 2026/)).toBeInTheDocument()
     expect(screen.getByText(/10:00/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /guest list/i })).toHaveAttribute('href', '/events/ev1/guests')
+    expect(screen.getByRole('link', { name: /^open$/i })).toHaveAttribute('href', '/events/ev1')
   })
 
   it('guest list page loads the event and footer', async () => {
     renderAt('/events/ev1/guests', '/events/:id/guests', <GuestListPage />)
-    expect(await screen.findByText('Annual Meetup · guest list')).toBeInTheDocument()
+    expect(await screen.findByText(/who you are inviting/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /save guest list/i })).toBeDisabled()
     expect(await screen.findByText('1 shown')).toBeInTheDocument()
   })

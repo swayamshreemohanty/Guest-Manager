@@ -31,7 +31,7 @@ Self-hosted guest management: import contacts, build guest lists per event with 
 
 **Calls and reminders**
 
-- Calls page: tap Call to dial from your phone, then log the call (spoke, no answer, busy, ...) so nobody is called twice
+- Open an event: Guests and Calls tabs, with the Reminder button on top. On Calls, tap Call to dial from your phone, then log the call (spoke, no answer, busy, ...) so nobody is called twice
 - Reminder button: reminders only go to guests already invited
 - Works on phones: bottom navigation, bottom-sheet dialogs and card lists
 

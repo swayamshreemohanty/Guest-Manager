@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Send, Users } from 'lucide-react'
+import { Send, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useListContactsQuery } from '@/api/contacts'
 import { useGetEventQuery } from '@/api/events'
@@ -8,16 +8,13 @@ import { useListTagsQuery } from '@/api/tags'
 import type { Contact } from '@/api/types'
 import { celebrate } from '@/animations/celebrate'
 import { EmptyState, ErrorNote, LoadingNote } from '@/components/StateNote'
-import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { formatEventDate } from '@/lib/datetime'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 import { useAppDispatch } from '@/store'
 import { pushToast, errorToast } from '@/store/uiSlice'
 import { computeGuestDiff, displayNameValue, type GuestEdit, type GuestEdits } from './guestDiff'
 import { filterGuests, type InvitedFilter } from './guestFilter'
-import { ReminderButton } from '@/features/calls/ReminderButton'
 import { SendDialog } from '@/features/campaigns/SendDialog'
 import { GuestHistoryDialog } from './GuestHistoryDialog'
 import { eligibleForKind } from '@/features/campaigns/eta'
@@ -30,7 +27,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 export default function GuestListPage() {
   const { id: eventId = '' } = useParams()
   const dispatch = useAppDispatch()
-  const { data: event, error: eventError } = useGetEventQuery(eventId, { skip: !eventId })
+  const { error: eventError } = useGetEventQuery(eventId, { skip: !eventId })
   const { data, isLoading, error, refetch } = useListContactsQuery({ event_id: eventId, page_size: 1000 }, { skip: !eventId })
   const { data: tags = [] } = useListTagsQuery()
   const [saveGuests, { isLoading: saving }] = useSaveGuestsMutation()
@@ -112,44 +109,27 @@ export default function GuestListPage() {
   }
   const failedCount = contacts.filter((c) => c.invitation?.status === 'failed').length
 
-  const title = event ? `${event.name} · guest list` : 'Guest list'
-
   return (
     <>
-      <PageHeader
-        title={title}
-        description={
-          event
-            ? `${formatEventDate(event.starts_at, event.timezone)}${event.venue_name ? ` · ${event.venue_name}` : ''}. Tick who you are inviting and set the name they will see.`
-            : 'Tick who you are inviting and set the name they will see.'
-        }
-        actions={
-          <>
-            {failedCount > 0 && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSendPreset('failed')
-                  setResendIds(undefined)
-                  setSendOpen(true)
-                }}
-                disabled={diff.changes > 0}
-              >
-                Resend to failed ({failedCount})
-              </Button>
-            )}
-            <Button variant="gold" onClick={() => void startSend()} disabled={!hasGuests || saving}>
-              <Send /> {saving ? 'Saving…' : toSend > 0 ? `Send invites (${toSend})` : 'Send…'}
-            </Button>
-            <ReminderButton eventId={eventId} />
-            <Button variant="outline" asChild>
-              <Link to="/events">
-                <ArrowLeft /> Events
-              </Link>
-            </Button>
-          </>
-        }
-      />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-sm text-muted-foreground">Tick who you are inviting and set the name they will see.</p>
+        {failedCount > 0 && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSendPreset('failed')
+              setResendIds(undefined)
+              setSendOpen(true)
+            }}
+            disabled={diff.changes > 0}
+          >
+            Resend to failed ({failedCount})
+          </Button>
+        )}
+        <Button variant="gold" onClick={() => void startSend()} disabled={!hasGuests || saving}>
+          <Send /> {saving ? 'Saving…' : toSend > 0 ? `Send invites (${toSend})` : 'Send…'}
+        </Button>
+      </div>
 
       {eventError ? (
         <ErrorNote error={eventError} fallback={'This event could not be found.'} padded={false} />
