@@ -1,11 +1,13 @@
-# CI: tests on every branch push and pull request, and a check that both Docker
-# images still build. Nothing is pushed to a registry (releases do that: release.yml).
+# CI: tests and a check that both Docker images still build. Runs on pull requests
+# into main or a stable version branch (v1.0.0, v1.1.0, ...) and on pushes to them,
+# not on every feature-branch push. Nothing is pushed to a registry (releases do that: release.yml).
 name: ci
 
 on:
   push:
-    branches: ["**"]
+    branches: [main, "v[0-9]*.[0-9]*.[0-9]*"]
   pull_request:
+    branches: [main, "v[0-9]*.[0-9]*.[0-9]*"]
 
 permissions:
   contents: read

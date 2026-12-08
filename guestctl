@@ -895,7 +895,7 @@ update_checkout() {
   git -C "$APP_DIR" diff --quiet HEAD -- || die "this checkout has local changes; commit or stash them first (git -C $APP_DIR status)"
   cmd_backup
   info "Moving from $cur to $want"
-  git -C "$APP_DIR" -c advice.detachedHead=false checkout -q "$want"
+  git -C "$APP_DIR" -c advice.detachedHead=false checkout -q "refs/tags/$want"
   env_set APP_VERSION "$want"
   start_app --remove-orphans
   wait_ready

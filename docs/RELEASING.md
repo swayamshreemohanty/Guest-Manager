@@ -13,10 +13,12 @@ A release is a git tag `X.Y.Z`, written without a `v` (for example `1.2.0`). Pus
 
 Installs then download these files and images instead of building from source.
 
-## Checks on every push
+## Checks (CI)
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every branch push
-and pull request: Go vet and tests, frontend lint, tests and build, and a test build of
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pull requests into
+`main` or a stable version branch (`v1.0.0`, `v1.1.0`, ...), and on pushes to them (that is, after a merge).
+A push to a feature branch alone does not build; open a pull request to get the checks.
+It runs Go vet and tests, frontend lint, tests and build, and a test build of
 both Docker images. It pushes nothing; only an `X.Y.Z` tag publishes images.
 Wait for it to be green on `main` before you tag.
 
@@ -28,10 +30,20 @@ git tag -a 1.2.0 -m "1.2.0"
 git push origin refs/tags/1.2.0
 ```
 
-Release from `main`. The tag is the bare version, with no `v` (`1.2.0`, not `v1.2.0`), and it must
-be pushed as a **tag**: a branch or a GitHub Release alone does not start the workflow. Never
-create a branch named like a version: it clashes with the tag, which is why the push above
-spells out `refs/tags/`. (`guestctl update v1.2.0` is accepted too; the `v` is ignored.)
+Branches: `main` is the latest code. A stable line lives on a version branch with a `v`
+prefix, such as `v1.0.0` or `v1.1.0`, cut from `main` when you want to stabilise it; fixes
+go there and are released from it. The branch has the `v`, the tag does not, so the two
+names never clash:
+
+```bash
+git switch v1.1.0 && git pull
+git tag -a 1.1.0 -m "1.1.0"
+git push origin refs/tags/1.1.0
+```
+
+The tag is the bare version, with no `v`, and it must be pushed as a **tag**: a branch or a
+GitHub Release alone does not start the workflow. (`guestctl update v1.2.0` is accepted
+too; the `v` is ignored.)
 
 Follow it under **Actions → release**. Versioning follows [SemVer](https://semver.org):
 bump the patch for fixes, the minor for features, the major for changes that need
