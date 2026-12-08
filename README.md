@@ -95,7 +95,8 @@ Swagger UI: http://localhost:8080/swagger/index.html
 ## Releases
 
 Push a tag `X.Y.Z` (no `v`) and GitHub Actions tests, builds and publishes the images to
-GHCR and creates a GitHub Release. See [docs/RELEASING.md](docs/RELEASING.md).
+GHCR and creates a GitHub Release, with the matching section of [CHANGELOG.md](CHANGELOG.md)
+as its notes. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Configuration
 
@@ -115,12 +116,13 @@ Set at least `JWT_SECRET` (`openssl rand -hex 32`), `ADMIN_EMAIL` and a strong `
 backend/    Go API (Gin, pgx, sqlc, River, whatsmeow) — clean architecture
 frontend/   React 18 + TypeScript + Vite, Redux Toolkit, Tailwind + shadcn/ui
 docs/       FEATURES.md, ARCHITECTURE.md, RELEASING.md
+CHANGELOG.md release history (also the GitHub Release notes)
 guestctl    installer and control script
 ```
 
 ## Roadmap
 
-- **v0.1 (MVP):** import, guest lists, display names, WhatsApp send now + schedule, reminder, message log
+- **1.0.0 (released):** import, guest lists, display names, WhatsApp send now + schedule, message log, dashboard, admin and users, `guestctl` installer with prebuilt images
 - **Phase 2:** multi-event UI, RSVP and party size, Google Contacts import, dashboard
 - **Phase 3:** email and SMS channels, guest RSVP page, WhatsApp Cloud API, EC2 deploy
 

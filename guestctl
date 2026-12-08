@@ -9,7 +9,7 @@
 # From a source checkout of the repository the same commands build the images instead.
 set -euo pipefail
 
-VERSION="0.1.0"
+VERSION="1.0.0"
 OS="$(uname -s)"
 # Where this script lives: follow symlinks (guestctl is linked into /usr/local/bin).
 # PIPED=1 when the script was piped into bash, so there is no file to look at.
