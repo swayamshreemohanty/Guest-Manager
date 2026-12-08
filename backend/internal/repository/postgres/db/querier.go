@@ -30,6 +30,7 @@ type Querier interface {
 	CreateMessageLog(ctx context.Context, arg CreateMessageLogParams) (uuid.UUID, error)
 	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteCallLog(ctx context.Context, arg DeleteCallLogParams) (int64, error)
 	DeleteContact(ctx context.Context, arg DeleteContactParams) (int64, error)
 	DeleteDevice(ctx context.Context, arg DeleteDeviceParams) (int64, error)
 	DeleteDraftInvitations(ctx context.Context, arg DeleteDraftInvitationsParams) (int64, error)
@@ -57,13 +58,18 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserDevice(ctx context.Context, arg GetUserDeviceParams) (UserWhatsappDevice, error)
 	InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) error
+	InsertCallLog(ctx context.Context, arg InsertCallLogParams) (CallLog, error)
 	InsertSettingIfMissing(ctx context.Context, arg InsertSettingIfMissingParams) error
 	ListActiveDevices(ctx context.Context) ([]UserWhatsappDevice, error)
 	ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]ListAuditLogsRow, error)
 	ListCampaigns(ctx context.Context, arg ListCampaignsParams) ([]ListCampaignsRow, error)
 	ListContacts(ctx context.Context, arg ListContactsParams) ([]ListContactsRow, error)
+	// Guests of the event (mine only) who have been invited, i.e. the people to phone.
+	ListEventCallGuests(ctx context.Context, arg ListEventCallGuestsParams) ([]ListEventCallGuestsRow, error)
+	ListEventCallLogs(ctx context.Context, arg ListEventCallLogsParams) ([]CallLog, error)
 	ListEventInvitations(ctx context.Context, arg ListEventInvitationsParams) ([]ListEventInvitationsRow, error)
 	ListEvents(ctx context.Context, ownerID uuid.UUID) ([]ListEventsRow, error)
+	ListInvitationCallLogs(ctx context.Context, arg ListInvitationCallLogsParams) ([]CallLog, error)
 	ListMessageLogs(ctx context.Context, arg ListMessageLogsParams) ([]ListMessageLogsRow, error)
 	ListOtherInviters(ctx context.Context, arg ListOtherInvitersParams) ([]ListOtherInvitersRow, error)
 	ListSettings(ctx context.Context) ([]AppSetting, error)

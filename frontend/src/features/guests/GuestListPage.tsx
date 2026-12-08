@@ -17,6 +17,7 @@ import { useAppDispatch } from '@/store'
 import { pushToast, errorToast } from '@/store/uiSlice'
 import { computeGuestDiff, displayNameValue, type GuestEdit, type GuestEdits } from './guestDiff'
 import { filterGuests, type InvitedFilter } from './guestFilter'
+import { ReminderButton } from '@/features/calls/ReminderButton'
 import { SendDialog } from '@/features/campaigns/SendDialog'
 import { GuestHistoryDialog } from './GuestHistoryDialog'
 import { eligibleForKind } from '@/features/campaigns/eta'
@@ -140,6 +141,7 @@ export default function GuestListPage() {
             <Button variant="gold" onClick={() => void startSend()} disabled={!hasGuests || saving}>
               <Send /> {saving ? 'Saving…' : toSend > 0 ? `Send invites (${toSend})` : 'Send…'}
             </Button>
+            <ReminderButton eventId={eventId} />
             <Button variant="outline" asChild>
               <Link to="/events">
                 <ArrowLeft /> Events
@@ -191,7 +193,7 @@ export default function GuestListPage() {
             </p>
           )}
 
-          <div className="sticky bottom-0 z-20 -mx-4 mt-4 border-t border-gold/50 bg-ivory/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+          <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-4 border-t border-gold/50 bg-ivory/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:bottom-0">
             <div className="flex flex-wrap items-center gap-3">
               <p className="mr-auto text-sm text-maroon-900">
                 <span className="font-display text-lg text-maroon">{diff.selected}</span> selected ·{' '}

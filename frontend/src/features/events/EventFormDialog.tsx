@@ -49,7 +49,7 @@ export function EventFormDialog({ event, open, onOpenChange }: { event?: GuestEv
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{event ? `Edit ${event.name}` : 'New event'}</DialogTitle>
           <DialogDescription>Times are entered in the event's own time zone and shown to guests in it.</DialogDescription>

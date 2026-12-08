@@ -232,6 +232,7 @@ func serve(cfg config.Config) error {
 
 	contactSvc := service.NewContactService(contactRepo, tagRepo, settingsSvc, auditRepo)
 	eventSvc := service.NewEventService(eventRepo, guestRepo, auditRepo)
+	callSvc := service.NewCallService(postgres.NewCallRepo(store), auditRepo)
 	renderer := tpl.Renderer{PublicBaseURL: shortLinkBase(cfg.PublicBaseURL)}
 	templateSvc := service.NewTemplateService(templateRepo, eventRepo, guestRepo, renderer, auditRepo)
 
@@ -332,6 +333,7 @@ func serve(cfg config.Config) error {
 		Media:     handler.NewMediaHandler(mediaLib),
 		WhatsApp:  handler.NewWhatsAppHandler(whatsappSvc, settingsSvc),
 		Campaigns: handler.NewCampaignHandler(campaignSvc),
+		Calls:     handler.NewCallHandler(callSvc),
 	})
 
 	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router, ReadHeaderTimeout: 10 * time.Second}

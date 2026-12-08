@@ -50,7 +50,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-xl bg-maroon px-8 py-10 text-ivory shadow-card">
+      <section className="relative overflow-hidden rounded-xl bg-maroon px-5 py-8 sm:px-8 sm:py-10 text-ivory shadow-card">
         <MandalaWatermark className="absolute -right-24 -top-24 h-96 w-96 text-gold opacity-20" />
         <MarigoldPetals />
         <div className="relative">

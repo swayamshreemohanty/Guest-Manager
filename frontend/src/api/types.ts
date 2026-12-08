@@ -16,6 +16,31 @@ export interface ApiErrorBody {
   error: { code: string; message: string }
 }
 
+export type CallOutcome = 'reached' | 'no_answer' | 'busy' | 'wrong_number' | 'call_back_later'
+
+/** An invited guest with a summary of the calls made to them. */
+export interface CallGuest {
+  invitation_id: string
+  full_name: string
+  display_name: string
+  phone_e164: string
+  international: string
+  status: string
+  rsvp: string
+  call_count: number
+  last_called_at: string | null
+  last_outcome: CallOutcome | ''
+  needs_call: boolean
+}
+
+export interface CallLog {
+  id: string
+  invitation_id: string
+  outcome: CallOutcome
+  note: string
+  called_at: string
+}
+
 export interface ListResponse<T> {
   items: T[]
 }

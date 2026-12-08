@@ -27,8 +27,8 @@ export function GuestTable({
   const { parentRef, items, paddingTop, paddingBottom, virtualizer } = useVirtualRows(contacts.length, 53)
 
   return (
-    <div ref={parentRef} className="max-h-[calc(100vh-22rem)] min-h-[16rem] overflow-auto">
-      <table className="w-full min-w-[720px] caption-bottom text-sm">
+    <div ref={parentRef} className="max-h-[calc(100dvh-22rem)] min-h-[16rem] overflow-auto">
+      <table className="rtable w-full caption-bottom text-sm md:min-w-[720px]">
         <TableHeader className="sticky top-0 z-10 bg-ivory-50 shadow-[0_1px_0_rgba(201,162,39,0.4)]">
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-11" />
@@ -40,7 +40,7 @@ export function GuestTable({
         </TableHeader>
         <tbody>
           {paddingTop > 0 && (
-            <tr>
+            <tr className="rtable-spacer">
               <td style={{ height: paddingTop }} colSpan={5} />
             </tr>
           )}
@@ -62,7 +62,7 @@ export function GuestTable({
             )
           })}
           {paddingBottom > 0 && (
-            <tr>
+            <tr className="rtable-spacer">
               <td style={{ height: paddingBottom }} colSpan={5} />
             </tr>
           )}

@@ -50,7 +50,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ivory px-4">
+    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-ivory px-4">
       <MandalaWatermark className="absolute -left-40 -top-40 h-[520px] w-[520px] opacity-[0.08]" />
       <MandalaWatermark className="absolute -bottom-48 -right-48 h-[600px] w-[600px] opacity-[0.08]" />
       <motion.div

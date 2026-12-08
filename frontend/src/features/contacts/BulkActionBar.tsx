@@ -44,7 +44,7 @@ export function BulkActionBar({ selectedIds }: { selectedIds: string[] }) {
             initial={reduce ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-gold/50 bg-maroon px-4 py-2.5 text-ivory shadow-card"
+            className="sticky top-[4.25rem] z-20 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-gold/50 bg-maroon px-4 py-2.5 text-ivory shadow-card"
             role="toolbar"
             aria-label="Bulk actions"
           >

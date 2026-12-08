@@ -149,15 +149,15 @@ export default function ActivityPage() {
                         {m.full_name} · {m.international}
                       </p>
                     </TableCell>
-                    <TableCell className="capitalize">{m.kind}</TableCell>
-                    <TableCell>
+                    <TableCell data-label="Kind" className="capitalize">{m.kind}</TableCell>
+                    <TableCell data-label="Status">
                       <MessageStatusBadge status={m.status} />
                       {m.error && <p className="mt-1 max-w-xs text-xs text-destructive">{m.error}</p>}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">{fmt(m.sent_at)}</TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">{fmt(m.read_at)}</TableCell>
+                    <TableCell data-label="Sent" className="whitespace-nowrap text-xs">{fmt(m.sent_at)}</TableCell>
+                    <TableCell data-label="Read" className="whitespace-nowrap text-xs">{fmt(m.read_at)}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex flex-wrap justify-end gap-1">
                         {(m.status === 'failed' || m.status === 'cancelled') && (
                           <Button size="sm" variant="outline" onClick={() => act(retry(m.id).unwrap(), 'Retry queued')}>
                             <RotateCcw /> Retry

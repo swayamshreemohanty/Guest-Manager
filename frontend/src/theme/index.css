@@ -49,6 +49,59 @@
   }
 }
 
+/* Tables turn into stacked cards on phones. Cells caption themselves with data-label. */
+@media (max-width: 767px) {
+  .rtable {
+    min-width: 0 !important;
+  }
+  .rtable thead {
+    display: none;
+  }
+  .rtable,
+  .rtable tbody {
+    display: block;
+    width: 100%;
+  }
+  .rtable tr {
+    display: block;
+    padding: 0.625rem 1rem;
+  }
+  .rtable td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.25rem 0 !important;
+    text-align: right;
+    width: auto !important;
+  }
+  .rtable td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+    text-align: left;
+  }
+  .rtable td:not([data-label]) {
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .rtable td > * {
+    min-width: 0;
+  }
+  .rtable tr.rtable-spacer {
+    padding: 0;
+    border: 0;
+  }
+  .rtable tr.rtable-spacer td {
+    padding: 0 !important;
+    display: block;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

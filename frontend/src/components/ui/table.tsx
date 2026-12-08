@@ -1,11 +1,14 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
-export const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto">
-    <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />
-  </div>
-))
+/** `stack` (default): below md each row becomes a card with `data-label` captions. Pass stack={false} to scroll sideways instead. */
+export const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement> & { stack?: boolean }>(
+  ({ className, stack = true, ...props }, ref) => (
+    <div className="relative w-full overflow-auto">
+      <table ref={ref} className={cn('w-full caption-bottom text-sm', stack && 'rtable', className)} {...props} />
+    </div>
+  ),
+)
 Table.displayName = 'Table'
 
 export const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(({ className, ...props }, ref) => (

@@ -13,6 +13,7 @@ import GuestListPage from '@/features/guests/GuestListPage'
 import SchedulePage from '@/features/campaigns/SchedulePage'
 import TemplatesPage from '@/features/templates/TemplatesPage'
 import ActivityPage from '@/features/campaigns/ActivityPage'
+import CallsPage from '@/features/calls/CallsPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: 'templates', element: <TemplatesPage /> },
       { path: 'schedule', element: <SchedulePage /> },
       { path: 'activity', element: <ActivityPage /> },
+      { path: 'calls', element: <CallsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       {
         path: 'users',

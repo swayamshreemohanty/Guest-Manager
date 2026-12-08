@@ -82,8 +82,8 @@ export function ContactsTable({ contacts }: { contacts: Contact[] }) {
   const colCount = columns.length
 
   return (
-    <div ref={parentRef} className="max-h-[calc(100vh-20rem)] min-h-[16rem] overflow-auto">
-      <table className="w-full min-w-[760px] caption-bottom text-sm">
+    <div ref={parentRef} className="max-h-[calc(100dvh-20rem)] min-h-[16rem] overflow-auto">
+      <table className="rtable w-full caption-bottom text-sm md:min-w-[760px]">
         <TableHeader className="sticky top-0 z-10 bg-ivory-50 shadow-[0_1px_0_rgba(201,162,39,0.4)]">
           {table.getHeaderGroups().map((hg) => (
             <TableRow key={hg.id} className="hover:bg-transparent">
@@ -97,7 +97,7 @@ export function ContactsTable({ contacts }: { contacts: Contact[] }) {
         </TableHeader>
         <tbody>
           {paddingTop > 0 && (
-            <tr>
+            <tr className="rtable-spacer">
               <td style={{ height: paddingTop }} colSpan={colCount} />
             </tr>
           )}
@@ -106,7 +106,7 @@ export function ContactsTable({ contacts }: { contacts: Contact[] }) {
             return (
               <TableRow key={row.id} data-index={vi.index} ref={virtualizer.measureElement} data-state={row.getIsSelected() ? 'selected' : undefined}>
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className="py-2.5">
+                  <TableCell key={cell.id} className="py-2.5" data-label={typeof cell.column.columnDef.header === 'string' ? cell.column.columnDef.header : undefined}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}
@@ -114,7 +114,7 @@ export function ContactsTable({ contacts }: { contacts: Contact[] }) {
             )
           })}
           {paddingBottom > 0 && (
-            <tr>
+            <tr className="rtable-spacer">
               <td style={{ height: paddingBottom }} colSpan={colCount} />
             </tr>
           )}

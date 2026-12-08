@@ -9,7 +9,7 @@ import { DiyaFlicker } from '@/animations/DiyaFlicker'
 
 function Splash({ children }: { children?: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-ivory">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-ivory">
       <DiyaFlicker />
       {children ?? <p className="text-sm text-muted-foreground">Lighting the lamps…</p>}
     </div>

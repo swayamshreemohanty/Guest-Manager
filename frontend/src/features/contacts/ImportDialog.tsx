@@ -135,7 +135,7 @@ export function ImportDialog({ onImported }: { onImported?: () => void }) {
           <Upload /> Import contacts
         </Button>
       </DialogTrigger>
-      <DialogContent className={preview ? 'max-h-[92vh] max-w-4xl overflow-y-auto' : 'max-w-lg'}>
+      <DialogContent className={preview ? 'max-h-[92dvh] max-w-4xl overflow-y-auto' : 'max-w-lg'}>
         <DialogHeader>
           <DialogTitle>{preview ? `Preview · ${preview.filename}` : 'Import contacts'}</DialogTitle>
           <DialogDescription>

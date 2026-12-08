@@ -25,6 +25,9 @@ Feature matrix by module and phase. Status: ✅ done · 🚧 in progress · ⏳ 
 | Scheduling | Reminder a day before (one-click preset) or at any custom time | MVP | ⏳ |
 | Scheduling | View, edit, cancel scheduled jobs | MVP | ✅ Schedule page: upcoming/past campaigns, reschedule, run now, cancel (`PATCH /campaigns/{id}`); live test pending |
 | Tracking | Per-message status: queued, sent, delivered, read, failed, with retry (Activity page, polled; SSE later) | MVP | ✅ (live test pending) |
+| Calls | Calls page: invited guests with a Call button (`tel:` link, dialer on mobile), one-tap call log with outcome and note, history, undo; "To call" / "Called" lists | 1.1 | ✅ |
+| Messaging | Reminder button (guest list and Calls pages): reminder only to guests already invited | 1.1 | ✅ |
+| UI | Responsive layout for phones (bottom nav, bottom-sheet dialogs, card tables) | 1.1 | ✅ |
 | Tracking | Dashboard: invited, delivered, read, failed counts per event | MVP | ✅ |
 | Channels | Email channel (SMTP) | Phase 3 | ⏳ |
 | Channels | SMS channel (provider adapter, e.g. MSG91 or Twilio) | Phase 3 | ⏳ |

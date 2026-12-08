@@ -199,14 +199,14 @@ export default function SchedulePage() {
                     <TableBody>
                       {past.map((c) => (
                         <TableRow key={c.id}>
-                          <TableCell className="capitalize">{c.kind}</TableCell>
-                          <TableCell>{formatWhen(c.scheduled_at, tz)}</TableCell>
-                          <TableCell>{stateBadge(c.state)}</TableCell>
-                          <TableCell className="text-right">{c.counts.recipients}</TableCell>
-                          <TableCell className="text-right">{c.counts.sent + c.counts.delivered + c.counts.read}</TableCell>
-                          <TableCell className="text-right">{c.counts.read}</TableCell>
-                          <TableCell className={`text-right ${c.counts.failed ? 'text-destructive' : ''}`}>{c.counts.failed}</TableCell>
-                          <TableCell className="text-right">{c.counts.cancelled}</TableCell>
+                          <TableCell data-label="Kind" className="capitalize">{c.kind}</TableCell>
+                          <TableCell data-label="Ran / was due">{formatWhen(c.scheduled_at, tz)}</TableCell>
+                          <TableCell data-label="State">{stateBadge(c.state)}</TableCell>
+                          <TableCell data-label="Guests" className="text-right">{c.counts.recipients}</TableCell>
+                          <TableCell data-label="Sent" className="text-right">{c.counts.sent + c.counts.delivered + c.counts.read}</TableCell>
+                          <TableCell data-label="Read" className="text-right">{c.counts.read}</TableCell>
+                          <TableCell data-label="Failed" className={`text-right ${c.counts.failed ? 'text-destructive' : ''}`}>{c.counts.failed}</TableCell>
+                          <TableCell data-label="Cancelled" className="text-right">{c.counts.cancelled}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

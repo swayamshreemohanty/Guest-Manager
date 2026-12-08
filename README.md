@@ -29,6 +29,12 @@ Self-hosted guest management: import contacts, build guest lists per event with 
 - Guarded resend: resend to failed or to already-invited guests with confirmation; full per-guest history
 - "Open in WhatsApp" (wa.me) fallback per guest
 
+**Calls and reminders**
+
+- Calls page: tap Call to dial from your phone, then log the call (spoke, no answer, busy, ...) so nobody is called twice
+- Reminder button: reminders only go to guests already invited
+- Works on phones: bottom navigation, bottom-sheet dialogs and card lists
+
 **Tracking**
 
 - Live dashboard per event: invited, sent, delivered, read and failed counts

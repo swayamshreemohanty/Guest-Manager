@@ -1,7 +1,8 @@
 import { AnimatePresence } from 'framer-motion'
 import { LogOut, Menu, KeyRound } from 'lucide-react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
-import { NAV_ITEMS } from '@/app/nav'
+import { MoreHorizontal } from 'lucide-react'
+import { NAV_ITEMS, BOTTOM_NAV_PATHS } from '@/app/nav'
 import { BRAND_TITLE } from '@/app/brand'
 import { useListEventsQuery } from '@/api/events'
 import { formatEventDate } from '@/lib/datetime'
@@ -131,13 +132,47 @@ function UserMenu() {
   )
 }
 
+/** Phone-only tab bar for the main sections; "More" opens the full menu drawer. */
+function BottomNav() {
+  const dispatch = useAppDispatch()
+  const items = NAV_ITEMS.filter((i) => BOTTOM_NAV_PATHS.includes(i.to))
+  return (
+    <nav
+      aria-label="Quick navigation"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-gold/50 bg-ivory-50/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+    >
+      {items.map(({ to, label, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === '/'}
+          className={({ isActive }) =>
+            cn('flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium', isActive ? 'text-maroon' : 'text-muted-foreground')
+          }
+        >
+          <Icon className="h-5 w-5" />
+          {label}
+        </NavLink>
+      ))}
+      <button
+        type="button"
+        onClick={() => dispatch(setSidebarOpen(true))}
+        className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground"
+      >
+        <MoreHorizontal className="h-5 w-5" />
+        More
+      </button>
+    </nav>
+  )
+}
+
 export function AppShell() {
   const location = useLocation()
   const outlet = useOutlet()
   const dispatch = useAppDispatch()
 
   return (
-    <div className="flex min-h-screen bg-ivory">
+    <div className="flex min-h-[100dvh] bg-ivory">
       <Sidebar />
       <div className="relative flex min-w-0 flex-1 flex-col">
         <MandalaWatermark className="pointer-events-none fixed -bottom-40 -right-40 h-[560px] w-[560px] opacity-[0.06]" />
@@ -151,12 +186,13 @@ export function AppShell() {
           <UserMenu />
           <div className="gold-hairline absolute inset-x-0 bottom-0" />
         </header>
-        <main className="relative flex-1 px-4 py-8 sm:px-8">
+        <main className="relative flex-1 px-4 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:py-8 lg:pb-8">
           <AnimatePresence mode="wait" initial={false}>
             <PageTransition key={location.pathname}>{outlet}</PageTransition>
           </AnimatePresence>
         </main>
       </div>
+      <BottomNav />
     </div>
   )
 }

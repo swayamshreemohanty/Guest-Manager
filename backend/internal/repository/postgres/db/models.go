@@ -30,6 +30,16 @@ type AuditLog struct {
 	CreatedAt  time.Time     `json:"created_at"`
 }
 
+type CallLog struct {
+	ID           uuid.UUID `json:"id"`
+	InvitationID uuid.UUID `json:"invitation_id"`
+	OwnerUserID  uuid.UUID `json:"owner_user_id"`
+	Outcome      string    `json:"outcome"`
+	Note         string    `json:"note"`
+	CalledAt     time.Time `json:"called_at"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
 type Campaign struct {
 	ID               uuid.UUID     `json:"id"`
 	EventID          uuid.UUID     `json:"event_id"`

@@ -36,13 +36,13 @@ export function GuestRow({ contact, checked, displayName, changed, onToggle, onD
           </Badge>
         )}
       </TableCell>
-      <TableCell className="whitespace-nowrap py-2 text-muted-foreground">
+      <TableCell data-label="Phone" className="whitespace-nowrap py-2 text-muted-foreground">
         <span aria-hidden="true">{flagEmoji(contact.phone_region)}</span> {contact.international}
       </TableCell>
-      <TableCell className="py-2">
+      <TableCell data-label="Display name" className="py-2">
         {checked ? (
           <Input
-            className="h-8 min-w-[9rem]"
+            className="h-10 min-w-[9rem] md:h-8"
             value={displayName}
             placeholder="Display name"
             onChange={(e) => onDisplayName(e.target.value)}
@@ -52,7 +52,7 @@ export function GuestRow({ contact, checked, displayName, changed, onToggle, onD
           <span className="text-xs text-muted-foreground">Not invited</span>
         )}
       </TableCell>
-      <TableCell className="py-2">
+      <TableCell data-label="Status" className="py-2">
         {contact.invitation && (
           <button
             type="button"

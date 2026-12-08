@@ -9,6 +9,7 @@ import { useListInvitationsQuery } from '@/api/invitations'
 import { mediaFileUrl, useListMediaQuery, useUploadMediaMutation } from '@/api/media'
 import type { TemplateKind } from '@/api/types'
 import { useListDevicesQuery } from '@/api/whatsapp'
+import { cn } from '@/lib/utils'
 import { celebrate } from '@/animations/celebrate'
 import { InvitationStatusBadge } from '@/components/InvitationStatusBadge'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,7 @@ export function SendDialog({
   eventId,
   preset,
   invitationIds,
+  lockedKind,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -46,6 +48,8 @@ export function SendDialog({
   preset?: 'failed'
   /** Resend to exactly these guests (e.g. one guest from the history dialog). */
   invitationIds?: string[]
+  /** Fix the message kind (the Reminder button locks it to 'reminder': only already-invited guests). */
+  lockedKind?: TemplateKind
 }) {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
@@ -91,9 +95,9 @@ export function SendDialog({
     if (open) {
       setStep('message')
       setWhen('now')
-      if (invitationIds) setKind('invite')
+      setKind(lockedKind ?? 'invite')
     }
-  }, [open, invitationIds])
+  }, [open, invitationIds, lockedKind])
   // Preview any guest being messaged; defaults to the first ticked one. Searches all guests (not only
   // never-messaged ones) so resends and reminders preview the right person.
   const previewGuests = useMemo(() => {
@@ -196,7 +200,7 @@ export function SendDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Send {kind === 'invite' ? 'invites' : 'reminders'}</DialogTitle>
           <DialogDescription>Each guest gets the image with their personalised message as the caption, sent from your WhatsApp.</DialogDescription>
@@ -222,7 +226,7 @@ export function SendDialog({
         {step === 'message' && (
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-4">
-              <div className="inline-flex rounded-md border border-gold/60 p-0.5" role="group" aria-label="Message kind">
+              <div className={cn('inline-flex rounded-md border border-gold/60 p-0.5', lockedKind && 'hidden')} role="group" aria-label="Message kind">
                 {(['invite', 'reminder'] as const).map((k) => (
                   <Button
                     key={k}

@@ -26,6 +26,7 @@ type Handlers struct {
 	Media     *handler.MediaHandler
 	WhatsApp  *handler.WhatsAppHandler
 	Campaigns *handler.CampaignHandler
+	Calls     *handler.CallHandler
 }
 
 type RouterConfig struct {
@@ -93,6 +94,10 @@ func NewRouter(cfg RouterConfig, h Handlers) *gin.Engine {
 	authed.PATCH("/invitations/:id", h.Events.UpdateInvitation)
 	authed.DELETE("/invitations/:id", h.Events.DeleteInvitation)
 	authed.GET("/invitations/:id/whatsapp-link", h.Campaigns.WhatsAppLink)
+	authed.GET("/events/:id/calls", h.Calls.Guests)
+	authed.POST("/invitations/:id/calls", h.Calls.Log)
+	authed.GET("/invitations/:id/calls", h.Calls.History)
+	authed.DELETE("/calls/:id", h.Calls.Undo)
 
 	authed.GET("/channels/whatsapp/devices", h.WhatsApp.ListDevices)
 	authed.POST("/channels/whatsapp/devices", h.WhatsApp.CreateDevice)

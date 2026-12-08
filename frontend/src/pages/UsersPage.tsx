@@ -244,8 +244,8 @@ function UserRow({ user, index, isSelf }: { user: User; index: number; isSelf: b
       <TableCell className="font-medium text-maroon-900">
         {user.name} {isSelf && <span className="text-xs text-muted-foreground">(you)</span>}
       </TableCell>
-      <TableCell className="text-muted-foreground">{user.email}</TableCell>
-      <TableCell>
+      <TableCell data-label="Email" className="text-muted-foreground">{user.email}</TableCell>
+      <TableCell data-label="Role">
         <Select
           value={user.role}
           disabled={isSelf || isLoading}
@@ -260,8 +260,8 @@ function UserRow({ user, index, isSelf }: { user: User; index: number; isSelf: b
           </SelectContent>
         </Select>
       </TableCell>
-      <TableCell>{active ? <Badge variant="leaf">Active</Badge> : <Badge variant="muted">Deactivated</Badge>}</TableCell>
-      <TableCell className="space-x-2 text-right whitespace-nowrap">
+      <TableCell data-label="Status">{active ? <Badge variant="leaf">Active</Badge> : <Badge variant="muted">Deactivated</Badge>}</TableCell>
+      <TableCell className="flex-wrap justify-end gap-2 text-right md:whitespace-nowrap">
         {!isSelf && <ResetPasswordDialog user={user} />}
         <Button
           size="sm"
