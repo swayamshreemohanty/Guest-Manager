@@ -1,10 +1,14 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.26-alpine AS build
+# The build stage runs natively and cross-compiles, so multi-arch builds are fast.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+ARG VERSION=dev
+ARG TARGETOS=linux
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/guest-manager ./cmd/server
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/guest-manager ./cmd/server
 # Media dir owned by the runtime user so a fresh named volume mounted here is writable.
 RUN mkdir -p /out/media
 

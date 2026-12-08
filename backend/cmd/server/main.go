@@ -50,7 +50,14 @@ import (
 	"github.com/swayam/guest-manager/internal/transport/http/handler"
 )
 
+// version is set at build time: -ldflags "-X main.version=1.2.3" (see Dockerfile).
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
+		fmt.Println(version)
+		return
+	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	cfg, err := config.Load()
 	if err != nil {
@@ -330,7 +337,7 @@ func serve(cfg config.Config) error {
 	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router, ReadHeaderTimeout: 10 * time.Second}
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("api listening", "addr", cfg.HTTPAddr, "whatsapp_mode", cfg.WhatsAppMode)
+		slog.Info("api listening", "version", version, "addr", cfg.HTTPAddr, "whatsapp_mode", cfg.WhatsAppMode)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}

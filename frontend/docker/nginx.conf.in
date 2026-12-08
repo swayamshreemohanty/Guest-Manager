@@ -1,6 +1,8 @@
-# The URL prefix the app is served under (BASE_PATH build arg, e.g. "/guest_manager",
-# or none for the site root) is substituted for the double-underscore BASE token at
-# image build time. The built files are copied to /usr/share/nginx/html<prefix>.
+# Template. At container start 40-guest-manager.sh substitutes the URL prefix the
+# app is served under (BASE_PATH env var, e.g. "/guest_manager", or none for the
+# site root) for the double-underscore BASE token and writes
+# /etc/nginx/conf.d/default.conf. The app files are served from
+# /usr/share/nginx/html<prefix>.
 server {
     listen 80;
     server_name _;

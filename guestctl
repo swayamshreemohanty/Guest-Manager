@@ -36,17 +36,21 @@ Usage: guestctl <command> [options]
           [--proxy] [--port N] [--bind ADDR]  Guided install. --proxy: other web apps
                                              share this machine; listens on 127.0.0.1
                                              on a free port for your reverse proxy
+          [--build]                          Build the images from this checkout instead
+                                             of downloading the release images
   proxy [install]                            Write the nginx config; 'install' links it into
                                              nginx, tests it and reloads nginx
   hosts add | remove | status                Manage this install's name in /etc/hosts
   domain <https://name[/path]> [--yes] [--dry-run]
                                              Move to another address (e.g. a real domain):
                                              config, cookies, nginx config, /etc/hosts, restart
-  rebuild                                    Rebuild the images and restart (after changing BASE_PATH)
+  rebuild                                    Build the images from this checkout and restart
+                                             (switches to source mode; 'update X.Y.Z' goes back)
   start | stop | restart                     Start or stop the containers
   status                                     Health, schema version
   logs [service]                             Follow logs
-  update                                     Back up, pull, rebuild, migrate, restart
+  update [X.Y.Z]                             Back up, move to a release (default: the newest),
+                                             pull its images, migrate, restart
   migrate up | down N | version | force N    Run database migrations by hand
   admin create <email> [name]                Add an admin (asks for the password)
   admin reset-password <email>               Set a new password (reactivates the account)
@@ -413,7 +417,7 @@ cmd_install() {
   need_root install
   NONINTERACTIVE=0
   local DB_MODE="" DB_URL="" SITE_URL="" ADMIN_NAME="" ADMIN_EMAIL="" ADMIN_PASSWORD="" TZ_SEL="" REGION=""
-  local ADVANCED=0 PROXY=0 PORT_SEL="${WEB_PORT:-}" BIND_SEL="${WEB_BIND:-}" BASE_SEL="${BASE_PATH:-}" a=""
+  local ADVANCED=0 PROXY=0 BUILD=0 PORT_SEL="${WEB_PORT:-}" BIND_SEL="${WEB_BIND:-}" BASE_SEL="${BASE_PATH:-}" a=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --non-interactive) NONINTERACTIVE=1 ;;
@@ -430,12 +434,22 @@ cmd_install() {
       --port) PORT_SEL=$2; shift ;;
       --bind) BIND_SEL=$2; shift ;;
       --base-path) BASE_SEL=$2; shift ;;
+      --build) BUILD=1 ;;
       *) die "unknown option $1" ;;
     esac
     shift
   done
   [[ -f "$ENV_FILE" ]] && die "already installed ($ENV_FILE exists). Use guestctl update or uninstall first."
   check_host
+  local APP_VER=dev
+  if ((!BUILD)); then
+    APP_VER=$(checkout_release)
+    if [[ -z "$APP_VER" ]]; then
+      APP_VER=dev
+      info "This checkout is not on a release tag, so the images are built from source."
+      echo "    To install a release instead:  git checkout vX.Y.Z  (see: git tag -l 'v*'), then run install again."
+    fi
+  fi
 
   local host_tz
   host_tz=$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null \
@@ -520,6 +534,8 @@ cmd_install() {
   cat > "$ENV_FILE" <<EOF
 # Written by guestctl $VERSION on $(date +%Y-%m-%dT%H:%M:%S%z)
 APP_ENV=production
+# Release to run (X.Y.Z), or dev to build from this checkout. Change with guestctl update.
+APP_VERSION=$APP_VER
 DB_MODE=$DB_MODE
 DATABASE_URL=$DB_URL
 POSTGRES_DB=$PG_DB
@@ -551,8 +567,7 @@ EOF
   ln -sf "$ENV_FILE" "$APP_DIR/.env"
   ok "Config written"
 
-  info "Building and starting containers"
-  dc up -d --build || die "the containers did not start. Fix the problem above, then run './guestctl uninstall --purge' and install again"
+  ( start_app ) || die "the containers did not start. Fix the problem above, then run './guestctl uninstall --purge' and install again"
   wait_ready
   ok "Database migrated to version $(schema_version)"
   info "Creating the first admin"
@@ -589,6 +604,42 @@ EOF
     echo
     echo "Then open:  $APP_URL"
     if ! is_local_name "$pxhost"; then echo "HTTPS (public names): sudo certbot --nginx -d $pxhost"; fi
+  fi
+}
+
+# ---- releases ---------------------------------------------------------------
+# A release is a git tag vX.Y.Z; CI publishes its images as
+# $IMAGE_REGISTRY/guest-manager-{api,web}:X.Y.Z. APP_VERSION in the env file says
+# which release runs; "dev" (or unset) means images built from this checkout.
+
+is_release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
+
+# The release this checkout is exactly on, or nothing.
+checkout_release() {
+  local t; t=$(git -C "$APP_DIR" describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null || true)
+  t=${t#v}; is_release "$t" && echo "$t" || true
+}
+
+# The newest release tag known locally (run git fetch --tags first), or nothing.
+newest_release() {
+  local t
+  for t in $(git -C "$APP_DIR" tag -l 'v[0-9]*' --sort=-v:refname); do
+    is_release "${t#v}" && { echo "${t#v}"; return; }
+  done
+}
+
+app_version() { local v; v=$(env_get APP_VERSION); echo "${v:-dev}"; }
+
+# Start the app: release images are downloaded, source mode builds this checkout.
+start_app() {
+  local v; v=$(app_version)
+  if is_release "$v"; then
+    info "Downloading the images for release $v"
+    dc pull || die "could not download the images for $v. Check the network, or build from this checkout: ./guestctl rebuild"
+    dc up -d "$@"
+  else
+    info "Building the images from this checkout"
+    dc up -d --build "$@"
   fi
 }
 
@@ -642,13 +693,36 @@ cmd_restore() {
   dc start api; ok "Restored from $file"
 }
 
+# update [X.Y.Z]: back up, move the checkout to the release tag (for its compose
+# file and this script), pull its images and restart; migrations run on start.
+# A source-mode install with no version given pulls the branch and rebuilds.
 cmd_update() {
+  local want=${1:-} cur; want=${want#v}; cur=$(app_version)
+  [[ -z "$want" ]] || is_release "$want" || die "not a release version: $1 (use X.Y.Z)"
+  info "Fetching releases"
+  git -C "$APP_DIR" fetch --tags --quiet origin || die "git fetch failed"
+  if [[ -z "$want" ]] && ! is_release "$cur"; then
+    cmd_backup
+    info "Source mode: pulling the latest code (use 'guestctl update X.Y.Z' to switch to a release)"
+    git -C "$APP_DIR" pull --ff-only
+    start_app
+    wait_ready
+    ok "Updated from source; schema version $(schema_version)"
+    return
+  fi
+  [[ -n "$want" ]] || want=$(newest_release)
+  [[ -n "$want" ]] || die "no releases found (no vX.Y.Z tags)"
+  git -C "$APP_DIR" rev-parse -q --verify "refs/tags/v$want" >/dev/null || die "release v$want not found"
+  if [[ "$want" == "$cur" && "$(checkout_release)" == "$want" ]]; then ok "Already on $want"; return; fi
+  git -C "$APP_DIR" diff --quiet HEAD -- || die "this checkout has local changes; commit or stash them first (git -C $APP_DIR status)"
   cmd_backup
-  info "Pulling latest code"
-  git -C "$APP_DIR" pull --ff-only
-  dc up -d --build
+  info "Moving from $cur to $want"
+  git -C "$APP_DIR" -c advice.detachedHead=false checkout -q "v$want"
+  env_set APP_VERSION "$want"
+  start_app --remove-orphans
   wait_ready
-  ok "Updated; schema version $(schema_version)"
+  ok "Updated to $want; schema version $(schema_version)"
+  echo "Release notes: https://github.com/swayamshreemohanty/Guest-Manager/releases/tag/v$want"
 }
 
 cmd_migrate() {
@@ -722,7 +796,7 @@ cmd_domain() {
   fi
   origin="$scheme://$host"
 
-  local old_base old_host old_url port bind new_base proxy_mode=0 rebuild=0 secure=false a=""
+  local old_base old_host old_url port bind new_base proxy_mode=0 base_changed=0 secure=false a=""
   old_base=$(env_get BASE_PATH); old_host=$(site_host); old_url=$(env_get PUBLIC_BASE_URL)
   port=$(env_get WEB_PORT); bind=$(env_get WEB_BIND); port=${port:-80}
   [[ "$bind" == 127.0.0.1 ]] && proxy_mode=1
@@ -740,7 +814,7 @@ cmd_domain() {
   fi
   new_base=$old_base
   if [[ -n "${path%/}" ]]; then new_base=$(norm_base "$path"); fi
-  [[ "$new_base" != "$old_base" ]] && rebuild=1
+  [[ "$new_base" != "$old_base" ]] && base_changed=1
   [[ "$scheme" == https ]] && secure=true
   local new_url="$origin$new_base"
 
@@ -753,7 +827,7 @@ Change address
   PUBLIC_BASE_URL=$new_url
   CORS_ORIGINS=$origins
   COOKIE_SECURE=$secure
-$( ((rebuild)) && echo "  BASE_PATH=$new_base   (images are rebuilt)" )
+$( ((base_changed)) && echo "  BASE_PATH=$new_base" )
 $( ((switch)) && echo "  WEB_BIND=127.0.0.1, WEB_PORT=$new_port   (the app moves behind nginx; only nginx can reach it)" )
 $( ((proxy_mode)) && echo "  nginx config: $NGINX_CONF for $hostname -> 127.0.0.1:$new_port" )
 $( is_local_name "$old_host" && hosts_has_ours "$old_host" && [[ "$old_host" != "$hostname" ]] && echo "  /etc/hosts: remove $old_host" )
@@ -771,13 +845,13 @@ PLAN
   env_set CORS_ORIGINS "$origins"
   env_set COOKIE_SECURE "$secure"
   if ((switch)); then env_set WEB_BIND 127.0.0.1; env_set WEB_PORT "$new_port"; fi
-  ((rebuild)) && env_set BASE_PATH "$new_base"
+  ((base_changed)) && env_set BASE_PATH "$new_base"
   ok "Config updated: $ENV_FILE"
   if is_local_name "$hostname"; then hosts_add "$hostname" || true; fi
   if ((proxy_mode)); then write_nginx_conf "$hostname" "$new_port"; ok "nginx config written: $NGINX_CONF"; fi
 
   info "Restarting"
-  if ((rebuild)); then dc up -d --build --force-recreate; else dc up -d --force-recreate; fi
+  dc up -d --force-recreate
   wait_ready
   cat <<DONE
 
@@ -834,18 +908,20 @@ main() {
     restart) dc up -d --force-recreate ;;   # recreate so env-file changes apply
     status) cmd_status ;;
     logs) dc logs -f --tail=200 "$@" ;;
-    update) cmd_update ;;
+    update) cmd_update "$@" ;;
     migrate) cmd_migrate "$@" ;;
     admin) cmd_admin "$@" ;;
     proxy) cmd_proxy "$@" ;;
     hosts) cmd_hosts "$@" ;;
     domain) cmd_domain "$@" ;;
-    rebuild) dc up -d --build --force-recreate ;;
+    rebuild)
+      [[ -f "$ENV_FILE" ]] || die "not installed: $ENV_FILE missing (run guestctl install)"
+      env_set APP_VERSION dev; dc up -d --build --force-recreate ;;
     backup) cmd_backup ;;
     restore) cmd_restore "$@" ;;
     config) cmd_config ;;
     uninstall) cmd_uninstall "$@" ;;
-    version) echo "guestctl $VERSION" ;;
+    version) echo "guestctl $VERSION"; [[ -f "$ENV_FILE" ]] && echo "app $(app_version)" ;;
     help|-h|--help) usage ;;
     *) usage; exit 1 ;;
   esac

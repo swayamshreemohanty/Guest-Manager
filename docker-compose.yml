@@ -1,4 +1,7 @@
-# Full stack: docker compose up -d --build
+# Released images: docker compose pull && docker compose up -d
+#   APP_VERSION picks the release (e.g. 1.2.0; default latest), IMAGE_REGISTRY
+#   where the images come from (default ghcr.io/swayamshreemohanty).
+# From this checkout's source: docker compose up -d --build
 # The db and backup services are in the "bundled" profile; guestctl enables it
 # only when you chose the bundled Postgres. Local dev: COMPOSE_PROFILES=bundled
 name: guest-manager
@@ -22,8 +25,11 @@ services:
       retries: 20
 
   api:
-    build: ./backend
-    image: guest-manager-api:${APP_VERSION:-latest}
+    build:
+      context: ./backend
+      args:
+        VERSION: ${APP_VERSION:-dev}
+    image: ${IMAGE_REGISTRY:-ghcr.io/swayamshreemohanty}/guest-manager-api:${APP_VERSION:-latest}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -37,10 +43,13 @@ services:
     build:
       context: ./frontend
       args:
-        BASE_PATH: ${BASE_PATH:-}
-        BRAND_TITLE: ${BRAND_TITLE:-}
-    image: guest-manager-web:${APP_VERSION:-latest}
+        VERSION: ${APP_VERSION:-dev}
+    image: ${IMAGE_REGISTRY:-ghcr.io/swayamshreemohanty}/guest-manager-web:${APP_VERSION:-latest}
     restart: unless-stopped
+    environment:
+      # Read at container start: changing them needs a restart, not a rebuild.
+      BASE_PATH: ${BASE_PATH:-}
+      BRAND_TITLE: ${BRAND_TITLE:-}
     depends_on:
       - api
     ports:
