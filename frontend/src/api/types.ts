@@ -16,7 +16,7 @@ export interface ApiErrorBody {
   error: { code: string; message: string }
 }
 
-export type CallOutcome = 'reached' | 'no_answer' | 'busy' | 'wrong_number' | 'call_back_later'
+export type CallOutcome = 'reached' | 'in_person' | 'no_answer' | 'busy' | 'wrong_number' | 'call_back_later'
 
 /** An invited guest with a summary of the calls made to them. */
 export interface CallGuest {

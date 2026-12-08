@@ -10,6 +10,7 @@ import (
 // Call outcomes a family member can pick after phoning a guest.
 const (
 	CallReached     = "reached"
+	CallInPerson    = "in_person"
 	CallNoAnswer    = "no_answer"
 	CallBusy        = "busy"
 	CallWrongNumber = "wrong_number"
@@ -18,7 +19,7 @@ const (
 
 func ValidCallOutcome(o string) bool {
 	switch o {
-	case CallReached, CallNoAnswer, CallBusy, CallWrongNumber, CallBackLater:
+	case CallReached, CallInPerson, CallNoAnswer, CallBusy, CallWrongNumber, CallBackLater:
 		return true
 	}
 	return false

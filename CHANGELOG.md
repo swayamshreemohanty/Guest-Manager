@@ -10,7 +10,7 @@ body of its GitHub Release (see [docs/RELEASING.md](docs/RELEASING.md)).
 ### Added
 
 - **Call log:** a Calls tab inside each event (Events → open an event → Guests | Calls) lists invited guests with a Call button (opens the phone dialer on
-  mobile via `tel:`), a one-tap "log call" with an outcome (spoke, no answer, busy, call back
+  mobile via `tel:`), a one-tap "log call" with an outcome (spoke, told in person, no answer, busy, call back
   later, wrong number) and an optional note, call history and undo. Guests split into "To call"
   and "Called". Per user, like guest lists. API: `GET /events/{id}/calls`,
   `POST|GET /invitations/{id}/calls`, `DELETE /calls/{id}` (migration 000007).

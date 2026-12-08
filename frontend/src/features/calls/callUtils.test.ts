@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CallGuest } from '@/api/types'
-import { filterCallGuests, isInvited, splitCallGuests, telHref } from './callUtils'
+import { filterCallGuests, isInvited, outcomeLabel, splitCallGuests, telHref } from './callUtils'
 
 const g = (over: Partial<CallGuest>): CallGuest => ({
   invitation_id: 'i', full_name: 'Asha Rao', display_name: 'Asha Mausi', phone_e164: '+919876543210', international: '+91 98765 43210',
@@ -19,6 +19,7 @@ describe('call utils', () => {
     expect(filterCallGuests(list, '1112')).toHaveLength(1)
     expect(filterCallGuests(list, '')).toHaveLength(2)
   })
+  it('labels the in-person outcome', () => expect(outcomeLabel('in_person')).toBe('Told in person'))
   it('builds a tel link', () => expect(telHref('+91 98765-43210')).toBe('tel:+919876543210'))
   it('only already-messaged guests count as invited', () => {
     expect(['draft', 'queued', 'failed'].some(isInvited)).toBe(false)

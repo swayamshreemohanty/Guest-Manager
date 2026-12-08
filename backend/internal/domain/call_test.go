@@ -10,6 +10,7 @@ func TestNeedsCall(t *testing.T) {
 	}{
 		{0, "", true},
 		{1, CallReached, false},
+		{1, CallInPerson, false},
 		{2, CallWrongNumber, false},
 		{1, CallNoAnswer, true},
 		{3, CallBusy, true},
