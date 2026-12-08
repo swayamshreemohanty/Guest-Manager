@@ -1,12 +1,32 @@
 #!/usr/bin/env bash
 # guestctl — install and run Guest Manager with Docker Compose.
-# Run from a checkout of the repository:  sudo ./guestctl install   (Linux)
-#                                         ./guestctl install        (macOS, Docker Desktop)
+#
+# Install a release (no git needed): download the guestctl file of the latest release,
+#   curl -fsSL https://github.com/swayamshreemohanty/Guest-Manager/releases/latest/download/guestctl -o guestctl
+#   chmod +x guestctl && sudo ./guestctl install      (Linux; on a Mac: ./guestctl install)
+# install puts guestctl and docker-compose.yml in its own folder (/opt/guest-manager, or
+# ~/.guest-manager/app on a Mac), puts guestctl on your PATH, and runs the release images.
+# From a source checkout of the repository the same commands build the images instead.
 set -euo pipefail
 
 VERSION="0.1.0"
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OS="$(uname -s)"
+# Where this script lives: follow symlinks (guestctl is linked into /usr/local/bin).
+# PIPED=1 when the script was piped into bash, so there is no file to look at.
+PIPED=0
+SELF="${BASH_SOURCE[0]:-}"
+if [[ -z "$SELF" || "$SELF" == /dev/stdin || "$SELF" == /dev/fd/* ]]; then
+  PIPED=1; APP_DIR="$PWD"
+else
+  while [[ -L "$SELF" ]]; do
+    _d="$(cd "$(dirname "$SELF")" && pwd)"; SELF="$(readlink "$SELF")"
+    [[ "$SELF" == /* ]] || SELF="$_d/$SELF"
+  done
+  APP_DIR="$(cd "$(dirname "$SELF")" && pwd)"
+fi
+# Releases come from GitHub; the variables allow a fork or a mirror.
+GUEST_REPO="${GUEST_REPO:-swayamshreemohanty/Guest-Manager}"
+RELEASES_URL="${GUEST_GITHUB:-https://github.com}/$GUEST_REPO/releases"
 if [[ "$OS" == "Darwin" ]]; then
   # macOS (Docker Desktop): no root, config lives in your home directory.
   CONF_DIR="${GUEST_CONF_DIR:-$HOME/.guest-manager}"
@@ -15,6 +35,7 @@ else
   CONF_DIR="${GUEST_CONF_DIR:-/etc/guest-manager}"
 fi
 ENV_FILE="$CONF_DIR/guest-manager.env"
+if [[ "$OS" == "Darwin" ]]; then APP_HOME="${GUEST_HOME:-$HOME/.guest-manager/app}"; else APP_HOME="${GUEST_HOME:-/opt/guest-manager}"; fi
 BACKUP_DIR="${GUEST_BACKUP_DIR:-$APP_DIR/backups}"
 
 c_gold=$'\e[33m'; c_red=$'\e[31m'; c_green=$'\e[32m'; c_off=$'\e[0m'
@@ -36,21 +57,22 @@ Usage: guestctl <command> [options]
           [--proxy] [--port N] [--bind ADDR]  Guided install. --proxy: other web apps
                                              share this machine; listens on 127.0.0.1
                                              on a free port for your reverse proxy
-          [--build]                          Build the images from this checkout instead
-                                             of downloading the release images
+          [--version X.Y.Z]                  Release to install (default: the newest)
+          [--build]                          Source checkout only: build the images from it
+                                             instead of downloading the release images
   proxy [install]                            Write the nginx config; 'install' links it into
                                              nginx, tests it and reloads nginx
   hosts add | remove | status                Manage this install's name in /etc/hosts
   domain <https://name[/path]> [--yes] [--dry-run]
                                              Move to another address (e.g. a real domain):
                                              config, cookies, nginx config, /etc/hosts, restart
-  rebuild                                    Build the images from this checkout and restart
+  rebuild                                    Build the images from a source checkout and restart
                                              (switches to source mode; 'update X.Y.Z' goes back)
   start | stop | restart                     Start or stop the containers
   status                                     Health, schema version
   logs [service]                             Follow logs
   update [X.Y.Z]                             Back up, move to a release (default: the newest),
-                                             pull its images, migrate, restart
+                                             download its files and images, migrate, restart
   migrate up | down N | version | force N    Run database migrations by hand
   admin create <email> [name]                Add an admin (asks for the password)
   admin reset-password <email>               Set a new password (reactivates the account)
@@ -68,8 +90,13 @@ profiles() {
   if [[ "$(env_get DB_MODE)" == "bundled" ]]; then echo "bundled"; else echo ""; fi
 }
 
+# Compose project name; it prefixes the volume names (guest-manager_media, ...).
+project_name() { echo "${COMPOSE_PROJECT_NAME:-guest-manager}"; }
+
 dc() {
   [[ -f "$ENV_FILE" ]] || die "not installed: $ENV_FILE missing (run guestctl install)"
+  [[ -f "$APP_DIR/docker-compose.yml" ]] \
+    || die "no docker-compose.yml next to this guestctl ($APP_DIR). Use the installed copy: $APP_HOME/guestctl"
   COMPOSE_PROFILES="$(profiles)" docker compose --project-directory "$APP_DIR" \
     -f "$APP_DIR/docker-compose.yml" --env-file "$ENV_FILE" "$@"
 }
@@ -442,6 +469,7 @@ cmd_install() {
   [[ -f "$ENV_FILE" ]] && die "already installed ($ENV_FILE exists). Use guestctl update or uninstall first."
   check_host
   local APP_VER=dev
+  if is_managed && ((BUILD)); then die "--build needs a source checkout; this install runs release images"; fi
   if ((!BUILD)); then
     APP_VER=$(checkout_release)
     if [[ -z "$APP_VER" ]]; then
@@ -609,13 +637,104 @@ EOF
 
 # ---- releases ---------------------------------------------------------------
 # A release is a git tag vX.Y.Z; CI publishes its images as
-# $IMAGE_REGISTRY/guest-manager-{api,web}:X.Y.Z. APP_VERSION in the env file says
-# which release runs; "dev" (or unset) means images built from this checkout.
+# $IMAGE_REGISTRY/guest-manager-{api,web}:X.Y.Z and attaches guestctl and
+# docker-compose.yml to the GitHub Release. APP_VERSION in the env file says which
+# release runs; "dev" (or unset) means images built from a source checkout.
+#
+# Two ways to run guestctl:
+#   source checkout  the repository (backend/ next to guestctl). update uses git.
+#   managed install  guestctl and docker-compose.yml in $APP_HOME with a RELEASE file
+#                    that says which release they belong to. update downloads files.
 
 is_release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
 
-# The release this checkout is exactly on, or nothing.
+in_source_tree() { ((!PIPED)) && [[ -d "$APP_DIR/backend" && -f "$APP_DIR/docker-compose.yml" ]]; }
+is_managed() { ((!PIPED)) && [[ -f "$APP_DIR/RELEASE" ]]; }
+
+# The newest published release (the GitHub /releases/latest redirect; pre-releases are
+# skipped), or nothing.
+latest_release() {
+  local url v
+  url=$(curl -fsSL --connect-timeout 15 -o /dev/null -w '%{url_effective}' "$RELEASES_URL/latest") || return 1
+  v=${url##*/}; v=${v#v}
+  is_release "$v" && echo "$v"
+}
+
+# fetch_release X.Y.Z DIR: download that release's guestctl and docker-compose.yml into DIR.
+fetch_release() {
+  local v=$1 d=$2 f
+  for f in guestctl docker-compose.yml; do
+    curl -fsSL --retry 2 --connect-timeout 15 "$RELEASES_URL/download/v$v/$f" -o "$d/$f" \
+      && [[ -s "$d/$f" ]] \
+      || { printf '%s ✗ could not download %s/download/v%s/%s%s\n' "$c_red" "$RELEASES_URL" "$v" "$f" "$c_off" >&2; return 1; }
+  done
+  bash -n "$d/guestctl" || { echo "the downloaded guestctl is not a valid script" >&2; return 1; }
+  chmod 755 "$d/guestctl"
+}
+
+# install_release_files X.Y.Z DIR: move a fetched release into $APP_DIR, keeping the
+# files it replaces as *.prev (update puts them back if the new images cannot be pulled).
+install_release_files() {
+  local v=$1 d=$2 f
+  echo "$v" > "$d/RELEASE"
+  for f in guestctl docker-compose.yml RELEASE; do
+    if [[ -f "$APP_DIR/$f" ]]; then cp -p "$APP_DIR/$f" "$APP_DIR/$f.prev"; fi
+    mv -f "$d/$f" "$APP_DIR/$f"
+  done
+  rmdir "$d"
+}
+
+# Put guestctl on the PATH if there is a bin folder we may write to.
+link_self() {
+  local dir dirs=(/usr/local/bin /opt/homebrew/bin)
+  [[ -z "${GUEST_BIN_DIR:-}" ]] || dirs=("$GUEST_BIN_DIR")
+  for dir in "${dirs[@]}"; do
+    [[ -d "$dir" && -w "$dir" ]] || continue
+    if [[ -e "$dir/guestctl" && ! -L "$dir/guestctl" ]]; then continue; fi
+    ln -sf "$APP_DIR/guestctl" "$dir/guestctl" && { ok "guestctl is on your PATH: $dir/guestctl"; return; }
+  done
+  echo "Run it as $APP_DIR/guestctl (or add $APP_DIR to your PATH to type just 'guestctl')"
+}
+
+# First install from a downloaded (or piped) guestctl: fetch the release into
+# $APP_HOME and carry on from the copy there, so it keeps working after the
+# download is deleted.
+bootstrap_install() {
+  need_root install
+  local ver="${GUEST_VERSION:-}" rest=() tmp
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --version) [[ $# -ge 2 ]] || die "--version needs a value (X.Y.Z)"; ver=$2; shift ;;
+      *) rest+=("$1") ;;
+    esac
+    shift
+  done
+  ver=${ver#v}
+  command -v curl >/dev/null || die "curl is required"
+  if [[ -z "$ver" ]]; then
+    info "Looking for the newest release"
+    ver=$(latest_release) || die "could not find a release of $GUEST_REPO (no release published yet, or no network). Try: ./guestctl install --version X.Y.Z"
+  fi
+  is_release "$ver" || die "not a release version: $ver (use X.Y.Z)"
+  info "Installing Guest Manager $ver into $APP_HOME"
+  mkdir -p "$APP_HOME"
+  tmp=$(mktemp -d "$APP_HOME/.dl.XXXXXX")
+  fetch_release "$ver" "$tmp" || { rm -rf "$tmp"; die "release $ver could not be downloaded"; }
+  APP_DIR="$APP_HOME"
+  install_release_files "$ver" "$tmp"
+  rm -f "${APP_HOME:?}"/*.prev
+  link_self
+  # A piped script has taken over stdin; the prompts need the keyboard.
+  if ((PIPED)) && { : </dev/tty; } 2>/dev/null; then
+    exec "$APP_HOME/guestctl" install "${rest[@]+"${rest[@]}"}" </dev/tty
+  fi
+  exec "$APP_HOME/guestctl" install "${rest[@]+"${rest[@]}"}"
+}
+
+# The release this install is on: the RELEASE file of a managed install, or the git
+# tag a source checkout is exactly on. Nothing if there is none.
 checkout_release() {
+  if is_managed; then cat "$APP_DIR/RELEASE"; return; fi
   local t; t=$(git -C "$APP_DIR" describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null || true)
   t=${t#v}; is_release "$t" && echo "$t" || true
 }
@@ -671,7 +790,7 @@ cmd_backup() {
     docker run --rm postgres:16-alpine pg_dump -Fc "$(env_get DATABASE_URL)" > "$tmp/db.dump"
   fi
   info "Copying media"
-  docker run --rm -v guest-manager_media:/media:ro -v "$tmp:/out" alpine tar -czf /out/media.tar.gz -C /media .
+  docker run --rm -v "$(project_name)_media":/media:ro -v "$tmp:/out" alpine tar -czf /out/media.tar.gz -C /media .
   tar -czf "$out" -C "$tmp" .
   rm -r "$tmp"
   ok "Backup written to $out"
@@ -688,17 +807,76 @@ cmd_restore() {
   else
     docker run --rm -i postgres:16-alpine pg_restore --clean --if-exists -d "$(env_get DATABASE_URL)" < "$tmp/db.dump"
   fi
-  docker run --rm -v guest-manager_media:/media -v "$tmp:/in:ro" alpine sh -c 'tar -xzf /in/media.tar.gz -C /media && chown -R 65532:65532 /media'
+  docker run --rm -v "$(project_name)_media":/media -v "$tmp:/in:ro" alpine sh -c 'tar -xzf /in/media.tar.gz -C /media && chown -R 65532:65532 /media'
   rm -r "$tmp"
   dc start api; ok "Restored from $file"
 }
 
-# update [X.Y.Z]: back up, move the checkout to the release tag (for its compose
-# file and this script), pull its images and restart; migrations run on start.
-# A source-mode install with no version given pulls the branch and rebuilds.
+# Room for the new images, where Docker keeps them when this host can see that folder.
+has_disk_space() {
+  local d free_mb
+  d=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)
+  [[ -d "$d" ]] || d=$APP_DIR
+  free_mb=$(df -Pm "$d" | awk 'NR==2{print $4}')
+  (( free_mb > 1024 )) || die "less than 1 GB free where Docker stores images (${free_mb} MB). Free some space ('docker system prune' removes unused images), then run update again"
+}
+
 cmd_update() {
-  local want=${1:-} cur; want=${want#v}; cur=$(app_version)
+  local want=${1:-}; want=${want#v}
   [[ -z "$want" ]] || is_release "$want" || die "not a release version: $1 (use X.Y.Z)"
+  if is_managed; then update_managed "$want"
+  elif in_source_tree; then update_checkout "$want"
+  else die "this guestctl is not an install: use the installed copy ($APP_HOME/guestctl)"; fi
+}
+
+# Managed install: back up, download the release's guestctl and docker-compose.yml, then
+# let that new guestctl (_apply) pull the images and restart. Migrations run on start.
+update_managed() {
+  local want=$1 cur tmp
+  cur=$(app_version)
+  [[ -f "$ENV_FILE" ]] || die "not installed: $ENV_FILE missing (run guestctl install)"
+  if [[ -z "$want" ]]; then
+    info "Looking for the newest release"
+    want=$(latest_release) || die "could not find the newest release of $GUEST_REPO (no network?)"
+    if is_release "$cur" && [[ "$(printf '%s\n%s\n' "$cur" "$want" | sort -V | tail -1)" == "$cur" ]]; then
+      ok "Already up to date ($cur)"; return
+    fi
+  fi
+  if [[ "$want" == "$cur" ]]; then ok "Already on $want"; return; fi
+  has_disk_space
+  tmp=$(mktemp -d "$APP_DIR/.dl.XXXXXX")
+  fetch_release "$want" "$tmp" || { rm -rf "$tmp"; die "release $want could not be downloaded; nothing was changed"; }
+  cmd_backup
+  info "Moving from $cur to $want"
+  install_release_files "$want" "$tmp"
+  exec "$APP_DIR/guestctl" _apply "$cur" "$want"
+}
+
+# Internal, run by the new release's own guestctl: pull its images, restart, check.
+# If the images cannot be pulled the previous guestctl and compose file come back.
+cmd_apply() {
+  local cur=${1:-} want=${2:-} f
+  [[ -n "$want" ]] || die "internal command: use 'guestctl update'"
+  info "Downloading the images for release $want"
+  if ! APP_VERSION="$want" dc pull; then
+    for f in guestctl docker-compose.yml RELEASE; do
+      if [[ -f "$APP_DIR/$f.prev" ]]; then mv -f "$APP_DIR/$f.prev" "$APP_DIR/$f"; fi
+    done
+    die "could not download the images for $want; staying on $cur"
+  fi
+  env_set APP_VERSION "$want"
+  dc up -d --remove-orphans
+  wait_ready
+  rm -f "${APP_DIR:?}"/*.prev
+  ok "Updated to $want; schema version $(schema_version)"
+  echo "Release notes: $RELEASES_URL/tag/v$want"
+}
+
+# update [X.Y.Z] in a source checkout: back up, move the checkout to the release tag
+# (for its compose file and this script), pull its images and restart; migrations run
+# on start. A source-mode install with no version given pulls the branch and rebuilds.
+update_checkout() {
+  local want=${1:-} cur; cur=$(app_version)
   info "Fetching releases"
   git -C "$APP_DIR" fetch --tags --quiet origin || die "git fetch failed"
   if [[ -z "$want" ]] && ! is_release "$cur"; then
@@ -722,7 +900,7 @@ cmd_update() {
   start_app --remove-orphans
   wait_ready
   ok "Updated to $want; schema version $(schema_version)"
-  echo "Release notes: https://github.com/swayamshreemohanty/Guest-Manager/releases/tag/v$want"
+  echo "Release notes: $RELEASES_URL/tag/v$want"
 }
 
 cmd_migrate() {
@@ -902,7 +1080,12 @@ cmd_uninstall() {
 main() {
   local cmd=${1:-help}; shift || true
   case "$cmd" in
-    install) cmd_install "$@" ;;
+    install)
+      # A downloaded or piped guestctl that is not a checkout or the installed copy:
+      # fetch the release first. This never returns (it execs the installed copy).
+      if ! in_source_tree && ! is_managed; then bootstrap_install "$@"; fi
+      cmd_install "$@" ;;
+    _apply) cmd_apply "$@" ;;
     start) dc up -d ;;
     stop) dc stop ;;
     restart) dc up -d --force-recreate ;;   # recreate so env-file changes apply

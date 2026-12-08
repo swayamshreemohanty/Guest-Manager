@@ -44,16 +44,20 @@ See [CHANGELOG.md](CHANGELOG.md) for release history, [docs/FEATURES.md](docs/FE
 
 ## Installation
 
-**You need:** a Linux server (or a Mac with Docker Desktop) with Docker + the Compose plugin, `git` and `openssl`.
+**You need:** a Linux server (or a Mac with Docker Desktop) with Docker + the Compose plugin and `curl`. No git, no build.
 
 ```bash
-git clone --branch v1.0.0 https://github.com/swayamshreemohanty/Guest-Manager.git guest-manager && cd guest-manager   # a release tag
-sudo ./guestctl install      # asks for your name, email and password, then starts everything
-./guestctl status            # check it is running
+curl -fsSL https://github.com/swayamshreemohanty/Guest-Manager/releases/latest/download/guestctl -o guestctl
+chmod +x guestctl
+sudo ./guestctl install      # on a Mac: ./guestctl install (no sudo). Asks for your name, email and password
+guestctl status              # check it is running
 ```
 
-On a release tag the installer downloads that release's prebuilt images from GHCR; on any
-other checkout (or with `--build`) it builds them from source.
+`install` copies itself and the release's `docker-compose.yml` to `/opt/guest-manager` (a Mac: `~/.guest-manager/app`),
+puts `guestctl` on your PATH and starts the prebuilt images, so you can delete the downloaded file. To
+install an older release: `./guestctl install --version 1.0.0`. To update later: `sudo guestctl update`.
+
+Working on the code instead? Clone the repository: `guestctl install` there builds the images from your checkout.
 
 Open **http://localhost/guest_manager** and sign in with the admin email and password you just entered. The installer picks sensible defaults for everything else, generates the secrets and stores your password only as a hash. There is no public sign-up: add family members under **Users → Add user**.
 
@@ -63,13 +67,13 @@ Open **http://localhost/guest_manager** and sign in with the admin email and pas
 
 | Command                                          | What it does                                                              |
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
-| `./guestctl start` / `stop` / `restart` / `logs` | Control the app                                                           |
-| `./guestctl update [X.Y.Z]`                      | Back up and move to the newest (or given) release                         |
-| `./guestctl backup` / `restore <file>`           | Back up or restore the database and media                                 |
-| `./guestctl domain https://guests.example.com`   | Move to a real domain (add `--dry-run` to preview)                        |
-| `./guestctl admin reset-password <email>`        | Reset a forgotten password                                                |
-| `./guestctl install --proxy`                     | Several apps on one machine: listen on localhost and write an nginx route |
-| `./guestctl help`                                | Everything else (`--advanced`, `--base-path`, `--non-interactive`, ...)   |
+| `guestctl start` / `stop` / `restart` / `logs`   | Control the app                                                           |
+| `guestctl update [X.Y.Z]`                        | Back up and move to the newest (or given) release                         |
+| `guestctl backup` / `restore <file>`             | Back up or restore the database and media                                 |
+| `guestctl domain https://guests.example.com`     | Move to a real domain (add `--dry-run` to preview)                        |
+| `guestctl admin reset-password <email>`          | Reset a forgotten password                                                |
+| `guestctl install --proxy`                       | Several apps on one machine: listen on localhost and write an nginx route |
+| `guestctl help`                                  | Everything else (`--advanced`, `--base-path`, `--non-interactive`, ...)   |
 
 ## Development
 

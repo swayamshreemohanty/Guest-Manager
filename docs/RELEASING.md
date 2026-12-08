@@ -8,9 +8,10 @@ A release is a git tag `vX.Y.Z`. Pushing the tag runs
 3. pushes them to GitHub Container Registry:
    - `ghcr.io/swayamshreemohanty/guest-manager-api:X.Y.Z`, `:X.Y`, `:latest`
    - `ghcr.io/swayamshreemohanty/guest-manager-web:X.Y.Z`, `:X.Y`, `:latest`
-4. creates a GitHub Release with generated notes and the upgrade command.
+4. creates a GitHub Release with the notes from `CHANGELOG.md`, with `guestctl` and
+   `docker-compose.yml` attached.
 
-Installs then download these images instead of building from source.
+Installs then download these files and images instead of building from source.
 
 ## Checks on every push
 
@@ -40,30 +41,51 @@ Never move or reuse a tag that was published: make a new patch release.
 
 ## Install and upgrade a release
 
-```bash
-git clone --branch v1.2.0 https://github.com/swayamshreemohanty/Guest-Manager.git guest-manager
-cd guest-manager && sudo ./guestctl install
-```
-
-`install` on a release tag writes `APP_VERSION=1.2.0` to the env file and pulls
-that release's images. Later:
+Every release has two files attached: `guestctl` and `docker-compose.yml`. GitHub's
+`releases/latest/download/<file>` address always points at the newest release, so the
+install needs no git and no domain of your own:
 
 ```bash
-sudo ./guestctl update          # newest release
-sudo ./guestctl update 1.3.0    # a specific release (also used to go back)
+curl -fsSL https://github.com/swayamshreemohanty/Guest-Manager/releases/latest/download/guestctl -o guestctl
+chmod +x guestctl && sudo ./guestctl install        # a Mac: ./guestctl install
 ```
 
-`update` backs up, checks out the tag (so `docker-compose.yml` and `guestctl` match
-the images), pulls the images and restarts. Database migrations run when the API starts.
+`install` asks GitHub for the newest release (`--version X.Y.Z` picks another), downloads
+that release's `guestctl` and `docker-compose.yml` into `/opt/guest-manager` (a Mac:
+`~/.guest-manager/app`), links `guestctl` into `/usr/local/bin` and continues from that copy,
+so the downloaded file can be deleted. It writes `APP_VERSION=X.Y.Z` to the env file and
+pulls that release's images. A pre-release is never "latest": ask for it with `--version`.
+
+Later:
+
+```bash
+sudo guestctl update          # newest release
+sudo guestctl update 1.3.0    # a specific release (also used to go back)
+```
+
+`update`:
+
+1. checks for free disk space, then downloads the release's two files (a missing release
+   changes nothing),
+2. backs up the database and media,
+3. swaps in the new `guestctl` and `docker-compose.yml`, which then pull the new images
+   and restart. Database migrations run when the API starts. If the images cannot be
+   pulled, the old files come back and the install stays on the current release.
+
 Going back to an older release does not undo migrations: restore the backup that
 `update` made if the older version cannot read the newer schema.
 
-### Source mode
+Fork or mirror: `GUEST_REPO=owner/name` and `GUEST_GITHUB=https://host` change where
+releases are looked up; `IMAGE_REGISTRY` (env file or environment) changes where images
+come from. `GUEST_HOME`, `GUEST_CONF_DIR` and `GUEST_BIN_DIR` move the install folder, the
+config folder and the PATH link.
 
-`APP_VERSION=dev` means the images are built from the checkout. That is what
-`install` does on a checkout that is not on a release tag, or with `--build`, and
-what `./guestctl rebuild` switches to. In source mode `update` without a version
-pulls the branch and rebuilds; `update X.Y.Z` switches back to release images.
+### Source checkout (development)
+
+In a clone of the repository `guestctl` works as before: `install` builds the images from
+the checkout (`APP_VERSION=dev`), or pulls release images when the checkout is exactly on a
+release tag. `./guestctl rebuild` switches to building; `update` without a version pulls the
+branch and rebuilds, and `update X.Y.Z` checks out that tag and switches to release images.
 
 ## After the first release: make the images public
 

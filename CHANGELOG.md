@@ -34,8 +34,12 @@ First stable release.
 - **Release pipeline:** CI on every push and pull request; tagging `vX.Y.Z` tests and
   publishes multi-arch (amd64, arm64) `guest-manager-api` and `guest-manager-web`
   images to GHCR and creates the GitHub Release.
-- **Prebuilt images:** `guestctl install` on a release tag pulls published images;
-  `guestctl update [X.Y.Z]` backs up and moves between releases.
+- **One-step install and update, no git:** each release carries `guestctl` and
+  `docker-compose.yml`. Download `guestctl`, run `install`, and it sets itself up
+  (`/opt/guest-manager`, or `~/.guest-manager/app` on a Mac), links itself onto the
+  PATH and runs the prebuilt images. `guestctl update [X.Y.Z]` backs up, downloads
+  the release's files and images and restarts; if the images cannot be pulled it
+  stays on the current release. A source checkout still builds from source.
 - **Runtime configuration:** `BASE_PATH` and `BRAND_TITLE` are read when the web
   container starts, so one image serves every install without a rebuild.
 

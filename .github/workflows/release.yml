@@ -113,10 +113,14 @@ jobs:
           awk -v v="$v" '/^## \[/ { on = index($0, "[" v "]") > 0; next } on' CHANGELOG.md > notes.md || true
           cat >> notes.md <<NOTES
 
-          ## Upgrade
+          ## Install or upgrade
 
           \`\`\`bash
-          sudo ./guestctl update $v
+          # new install
+          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/guestctl -o guestctl
+          chmod +x guestctl && sudo ./guestctl install
+          # existing install
+          sudo guestctl update $v
           \`\`\`
 
           ## Images
@@ -125,8 +129,12 @@ jobs:
           - \`ghcr.io/$owner/guest-manager-web:$v\`
           NOTES
           pre=""; [[ "$TAG" == *-* ]] && pre="--prerelease"
+          # guestctl and docker-compose.yml are what a new install downloads
+          # (releases/latest/download/guestctl) and what guestctl update fetches.
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; images were republished."
+            gh release upload "$TAG" guestctl docker-compose.yml --clobber
           else
-            gh release create "$TAG" --title "$TAG" --notes-file notes.md --generate-notes --verify-tag $pre
+            gh release create "$TAG" guestctl docker-compose.yml --title "$TAG" \
+              --notes-file notes.md --generate-notes --verify-tag $pre
           fi

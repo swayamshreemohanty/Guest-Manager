@@ -70,8 +70,24 @@ services:
       KEEP_DAYS: "7"
     volumes:
       - ./backups:/backups
-      - ./scripts/backup-loop.sh:/backup-loop.sh:ro
-    entrypoint: ["sh", "/backup-loop.sh"]
+    # Nightly pg_dump at 02:00 container time; prunes dumps older than KEEP_DAYS.
+    # Inline so this file is all an installed release needs ($$ is a literal $ here).
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -eu
+        KEEP_DAYS="$${KEEP_DAYS:-7}"
+        last=""
+        while true; do
+          today="$$(date +%F)"
+          if [ "$$(date +%H)" = "02" ] && [ "$$last" != "$$today" ]; then
+            pg_dump -Fc > "/backups/guests-$${today}.dump.tmp" && mv "/backups/guests-$${today}.dump.tmp" "/backups/guests-$${today}.dump"
+            find /backups -name 'guests-*.dump' -mtime +"$$KEEP_DAYS" -delete
+            last="$$today"
+          fi
+          sleep 300
+        done
 
 volumes:
   pgdata:
