@@ -45,7 +45,7 @@ The tag is the bare version, with no `v`, and it must be pushed as a **tag**: a 
 GitHub Release alone does not start the workflow. (`guestctl update v1.2.0` is accepted
 too; the `v` is ignored.)
 
-Follow it under **Actions → release**. Versioning follows [SemVer](https://semver.org):
+Follow it under **Actions → release**. Versioning follows [SemVer](https://semver.org)
 bump the patch for fixes, the minor for features, the major for changes that need
 manual steps on upgrade (write those steps in the release notes).
 
