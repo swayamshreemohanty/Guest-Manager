@@ -1,16 +1,16 @@
-# Release: push a tag vX.Y.Z (git tag v1.2.0 && git push origin v1.2.0).
+# Release: push a tag X.Y.Z, without a "v" (git tag 1.2.0 && git push origin refs/tags/1.2.0).
 # Tests run, then the api and web images are built for amd64 and arm64 and
 # pushed to GHCR as X.Y.Z, X.Y and latest, and a GitHub Release is created.
-# A tag with a suffix (v1.2.0-rc.1) is a pre-release: no X.Y or latest tags.
+# A tag with a suffix (1.2.0-rc.1) is a pre-release: no X.Y or latest tags.
 name: release
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+    tags: ["[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to (re)publish, e.g. v1.2.0
+        description: Existing tag to (re)publish, e.g. 1.2.0
         required: true
 
 permissions:
@@ -59,7 +59,7 @@ jobs:
       - name: Version
         id: v
         run: |
-          v="${TAG#v}"
+          v="$TAG"
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "image=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/guest-manager-${{ matrix.component }}" >> "$GITHUB_OUTPUT"
           echo "context=$([ '${{ matrix.component }}' = api ] && echo backend || echo frontend)" >> "$GITHUB_OUTPUT"
@@ -107,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="${TAG#v}"
+          v="$TAG"
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           # Release body: the CHANGELOG.md section for this version, if any.
           awk -v v="$v" '/^## \[/ { on = index($0, "[" v "]") > 0; next } on' CHANGELOG.md > notes.md || true

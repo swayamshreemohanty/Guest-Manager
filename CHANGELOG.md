@@ -31,7 +31,7 @@ First stable release.
 - **Operations:** `guestctl` installer and control script (install, update, backup,
   restore, domain, admin password reset, proxy mode), versioned database migrations,
   nightly backups and Swagger API docs.
-- **Release pipeline:** CI on every push and pull request; tagging `vX.Y.Z` tests and
+- **Release pipeline:** CI on every push and pull request; tagging `X.Y.Z` tests and
   publishes multi-arch (amd64, arm64) `guest-manager-api` and `guest-manager-web`
   images to GHCR and creates the GitHub Release.
 - **One-step install and update, no git:** each release carries `guestctl` and
@@ -45,8 +45,8 @@ First stable release.
 
 ### Upgrade notes
 
-- New install: `git clone --branch v1.0.0 https://github.com/swayamshreemohanty/Guest-Manager.git && sudo ./guestctl install`.
+- New install: download `guestctl` from the release and run `sudo ./guestctl install` (see the README).
 - After the first release, make the two GHCR packages public (see docs/RELEASING.md).
 
-[Unreleased]: https://github.com/swayamshreemohanty/Guest-Manager/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/swayamshreemohanty/Guest-Manager/releases/tag/v1.0.0
+[Unreleased]: https://github.com/swayamshreemohanty/Guest-Manager/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/swayamshreemohanty/Guest-Manager/releases/tag/1.0.0

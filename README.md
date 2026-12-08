@@ -2,7 +2,7 @@
 
 Self-hosted guest management: import contacts, build guest lists per event with personal display names, and send personalised WhatsApp invitations and reminders — now or on a schedule.
 
-![release](https://img.shields.io/badge/release-v1.0.0-C9A227) ![go](https://img.shields.io/badge/Go-1.26-00ADD8) ![react](https://img.shields.io/badge/React-18-61DAFB) ![postgres](https://img.shields.io/badge/PostgreSQL-16-336791)
+![release](https://img.shields.io/badge/release-1.0.0-C9A227) ![go](https://img.shields.io/badge/Go-1.26-00ADD8) ![react](https://img.shields.io/badge/React-18-61DAFB) ![postgres](https://img.shields.io/badge/PostgreSQL-16-336791)
 
 ## Features
 
@@ -49,9 +49,12 @@ See [CHANGELOG.md](CHANGELOG.md) for release history, [docs/FEATURES.md](docs/FE
 ```bash
 curl -fsSL https://github.com/swayamshreemohanty/Guest-Manager/releases/latest/download/guestctl -o guestctl
 chmod +x guestctl
-sudo ./guestctl install      # on a Mac: ./guestctl install (no sudo). Asks for your name, email and password
-guestctl status              # check it is running
+sudo ./guestctl install
+guestctl status
 ```
+
+`install` asks for your name, email and password. On a Mac run `./guestctl install` without `sudo`.
+`guestctl status` checks that it is running.
 
 `install` copies itself and the release's `docker-compose.yml` to `/opt/guest-manager` (a Mac: `~/.guest-manager/app`),
 puts `guestctl` on your PATH and starts the prebuilt images, so you can delete the downloaded file. To
@@ -80,16 +83,18 @@ Open **http://localhost/guest_manager** and sign in with the admin email and pas
 Requirements: Go 1.26+, Node 20+, and a local PostgreSQL 16 (e.g. `brew install postgresql@16`) with database, user and password all set to `guests`.
 
 ```bash
-make tools      # sqlc + swag
-make api        # API on :8080 (migrates and seeds admin@example.com / change-me-please)
-make web        # UI on http://localhost:5173
+make tools
+make api
+make web
 ```
+
+`make tools` installs sqlc and swag. `make api` runs the API on :8080 (it migrates and seeds `admin@example.com` / `change-me-please`). `make web` serves the UI on http://localhost:5173.
 
 Swagger UI: http://localhost:8080/swagger/index.html
 
 ## Releases
 
-Push a tag `vX.Y.Z` and GitHub Actions tests, builds and publishes the images to
+Push a tag `X.Y.Z` (no `v`) and GitHub Actions tests, builds and publishes the images to
 GHCR and creates a GitHub Release. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Configuration
@@ -97,8 +102,10 @@ GHCR and creates a GitHub Release. See [docs/RELEASING.md](docs/RELEASING.md).
 All settings are environment variables. [`.env.example`](.env.example) lists every one with its default; copy it and fill in your own values:
 
 ```bash
-cp .env.example .env     # then edit .env (git-ignored: never commit it)
+cp .env.example .env
 ```
+
+Then edit `.env` (it is git-ignored: never commit it).
 
 Set at least `JWT_SECRET` (`openssl rand -hex 32`), `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`. `guestctl install` generates its own config and does not need this file. Every variable is explained by a comment in `.env.example`.
 

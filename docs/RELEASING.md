@@ -1,6 +1,6 @@
 # Releasing
 
-A release is a git tag `vX.Y.Z`. Pushing the tag runs
+A release is a git tag `X.Y.Z`, written without a `v` (for example `1.2.0`). Pushing the tag runs
 [`.github/workflows/release.yml`](../.github/workflows/release.yml), which:
 
 1. runs the backend and frontend tests,
@@ -17,26 +17,31 @@ Installs then download these files and images instead of building from source.
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every branch push
 and pull request: Go vet and tests, frontend lint, tests and build, and a test build of
-both Docker images. It pushes nothing; only a `vX.Y.Z` tag publishes images.
+both Docker images. It pushes nothing; only an `X.Y.Z` tag publishes images.
 Wait for it to be green on `main` before you tag.
 
 ## Make a release
 
 ```bash
-git switch main && git pull                 # release from main
-git tag -a v1.2.0 -m "v1.2.0"
-git push origin v1.2.0
+git switch main && git pull
+git tag -a 1.2.0 -m "1.2.0"
+git push origin refs/tags/1.2.0
 ```
+
+Release from `main`. The tag is the bare version, with no `v` (`1.2.0`, not `v1.2.0`), and it must
+be pushed as a **tag**: a branch or a GitHub Release alone does not start the workflow. Never
+create a branch named like a version: it clashes with the tag, which is why the push above
+spells out `refs/tags/`. (`guestctl update v1.2.0` is accepted too; the `v` is ignored.)
 
 Follow it under **Actions → release**. Versioning follows [SemVer](https://semver.org):
 bump the patch for fixes, the minor for features, the major for changes that need
 manual steps on upgrade (write those steps in the release notes).
 
-A tag with a suffix, e.g. `v1.3.0-rc.1`, is published as a pre-release: it gets
+A tag with a suffix, e.g. `1.3.0-rc.1`, is published as a pre-release: it gets
 only its exact image tag, not `X.Y` or `latest`, and `guestctl update` never picks it.
 
 To publish a tag again (e.g. after the workflow failed for a reason outside the
-code), run the workflow by hand from **Actions → release → Run workflow** with the tag.
+code), run the workflow by hand from **Actions → release → Run workflow** with the tag (for example `1.2.0`).
 Never move or reuse a tag that was published: make a new patch release.
 
 ## Install and upgrade a release
@@ -47,8 +52,10 @@ install needs no git and no domain of your own:
 
 ```bash
 curl -fsSL https://github.com/swayamshreemohanty/Guest-Manager/releases/latest/download/guestctl -o guestctl
-chmod +x guestctl && sudo ./guestctl install        # a Mac: ./guestctl install
+chmod +x guestctl && sudo ./guestctl install
 ```
+
+On a Mac run `./guestctl install` without `sudo`.
 
 `install` asks GitHub for the newest release (`--version X.Y.Z` picks another), downloads
 that release's `guestctl` and `docker-compose.yml` into `/opt/guest-manager` (a Mac:
@@ -56,12 +63,8 @@ that release's `guestctl` and `docker-compose.yml` into `/opt/guest-manager` (a 
 so the downloaded file can be deleted. It writes `APP_VERSION=X.Y.Z` to the env file and
 pulls that release's images. A pre-release is never "latest": ask for it with `--version`.
 
-Later:
-
-```bash
-sudo guestctl update          # newest release
-sudo guestctl update 1.3.0    # a specific release (also used to go back)
-```
+Later, `sudo guestctl update` moves to the newest release and `sudo guestctl update 1.3.0`
+to a specific one (also used to go back).
 
 `update`:
 

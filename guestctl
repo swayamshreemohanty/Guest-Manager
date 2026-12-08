@@ -475,7 +475,7 @@ cmd_install() {
     if [[ -z "$APP_VER" ]]; then
       APP_VER=dev
       info "This checkout is not on a release tag, so the images are built from source."
-      echo "    To install a release instead:  git checkout vX.Y.Z  (see: git tag -l 'v*'), then run install again."
+      echo "    To install a release instead:  git checkout X.Y.Z  (see: git tag -l), then run install again."
     fi
   fi
 
@@ -636,7 +636,7 @@ EOF
 }
 
 # ---- releases ---------------------------------------------------------------
-# A release is a git tag vX.Y.Z; CI publishes its images as
+# A release is a git tag X.Y.Z (no v prefix); CI publishes its images as
 # $IMAGE_REGISTRY/guest-manager-{api,web}:X.Y.Z and attaches guestctl and
 # docker-compose.yml to the GitHub Release. APP_VERSION in the env file says which
 # release runs; "dev" (or unset) means images built from a source checkout.
@@ -664,9 +664,9 @@ latest_release() {
 fetch_release() {
   local v=$1 d=$2 f
   for f in guestctl docker-compose.yml; do
-    curl -fsSL --retry 2 --connect-timeout 15 "$RELEASES_URL/download/v$v/$f" -o "$d/$f" \
+    curl -fsSL --retry 2 --connect-timeout 15 "$RELEASES_URL/download/$v/$f" -o "$d/$f" \
       && [[ -s "$d/$f" ]] \
-      || { printf '%s ✗ could not download %s/download/v%s/%s%s\n' "$c_red" "$RELEASES_URL" "$v" "$f" "$c_off" >&2; return 1; }
+      || { printf '%s ✗ could not download %s/download/%s/%s%s\n' "$c_red" "$RELEASES_URL" "$v" "$f" "$c_off" >&2; return 1; }
   done
   bash -n "$d/guestctl" || { echo "the downloaded guestctl is not a valid script" >&2; return 1; }
   chmod 755 "$d/guestctl"
@@ -735,15 +735,15 @@ bootstrap_install() {
 # tag a source checkout is exactly on. Nothing if there is none.
 checkout_release() {
   if is_managed; then cat "$APP_DIR/RELEASE"; return; fi
-  local t; t=$(git -C "$APP_DIR" describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null || true)
-  t=${t#v}; is_release "$t" && echo "$t" || true
+  local t; t=$(git -C "$APP_DIR" describe --tags --exact-match --match '[0-9]*' 2>/dev/null || true)
+  is_release "$t" && echo "$t" || true
 }
 
 # The newest release tag known locally (run git fetch --tags first), or nothing.
 newest_release() {
   local t
-  for t in $(git -C "$APP_DIR" tag -l 'v[0-9]*' --sort=-v:refname); do
-    is_release "${t#v}" && { echo "${t#v}"; return; }
+  for t in $(git -C "$APP_DIR" tag -l '[0-9]*' --sort=-v:refname); do
+    is_release "$t" && { echo "$t"; return; }
   done
 }
 
@@ -869,7 +869,7 @@ cmd_apply() {
   wait_ready
   rm -f "${APP_DIR:?}"/*.prev
   ok "Updated to $want; schema version $(schema_version)"
-  echo "Release notes: $RELEASES_URL/tag/v$want"
+  echo "Release notes: $RELEASES_URL/tag/$want"
 }
 
 # update [X.Y.Z] in a source checkout: back up, move the checkout to the release tag
@@ -889,18 +889,18 @@ update_checkout() {
     return
   fi
   [[ -n "$want" ]] || want=$(newest_release)
-  [[ -n "$want" ]] || die "no releases found (no vX.Y.Z tags)"
-  git -C "$APP_DIR" rev-parse -q --verify "refs/tags/v$want" >/dev/null || die "release v$want not found"
+  [[ -n "$want" ]] || die "no releases found (no X.Y.Z tags)"
+  git -C "$APP_DIR" rev-parse -q --verify "refs/tags/$want" >/dev/null || die "release $want not found"
   if [[ "$want" == "$cur" && "$(checkout_release)" == "$want" ]]; then ok "Already on $want"; return; fi
   git -C "$APP_DIR" diff --quiet HEAD -- || die "this checkout has local changes; commit or stash them first (git -C $APP_DIR status)"
   cmd_backup
   info "Moving from $cur to $want"
-  git -C "$APP_DIR" -c advice.detachedHead=false checkout -q "v$want"
+  git -C "$APP_DIR" -c advice.detachedHead=false checkout -q "$want"
   env_set APP_VERSION "$want"
   start_app --remove-orphans
   wait_ready
   ok "Updated to $want; schema version $(schema_version)"
-  echo "Release notes: $RELEASES_URL/tag/v$want"
+  echo "Release notes: $RELEASES_URL/tag/$want"
 }
 
 cmd_migrate() {
