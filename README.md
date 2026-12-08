@@ -2,7 +2,7 @@
 
 Self-hosted guest management: import contacts, build guest lists per event with personal display names, and send personalised WhatsApp invitations and reminders — now or on a schedule.
 
-![status](https://img.shields.io/badge/status-MVP_in_progress-C9A227) ![go](https://img.shields.io/badge/Go-1.26-00ADD8) ![react](https://img.shields.io/badge/React-18-61DAFB) ![postgres](https://img.shields.io/badge/PostgreSQL-16-336791)
+![release](https://img.shields.io/badge/release-v1.0.0-C9A227) ![go](https://img.shields.io/badge/Go-1.26-00ADD8) ![react](https://img.shields.io/badge/React-18-61DAFB) ![postgres](https://img.shields.io/badge/PostgreSQL-16-336791)
 
 ## Features
 
@@ -40,17 +40,24 @@ Self-hosted guest management: import contacts, build guest lists per event with 
 - Admin and User roles (JWT cookie, no public sign-up), user management, audit log
 - `guestctl` installer, versioned migrations, nightly backups, Swagger API docs
 
-See [docs/FEATURES.md](docs/FEATURES.md) for the full matrix and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+See [CHANGELOG.md](CHANGELOG.md) for release history, [docs/FEATURES.md](docs/FEATURES.md) for the full matrix and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Installation
 
-**You need:** a Linux server (or a Mac with Docker Desktop) with Docker + the Compose plugin, `git` and `openssl`.
+**You need:** a Linux server (or a Mac with Docker Desktop) with Docker + the Compose plugin and `curl`. No git, no build.
 
 ```bash
-git clone <repo-url> guest-manager && cd guest-manager
-sudo ./guestctl install      # asks for your name, email and password, then starts everything
-./guestctl status            # check it is running
+curl -fsSL https://github.com/swayamshreemohanty/Guest-Manager/releases/latest/download/guestctl -o guestctl
+chmod +x guestctl
+sudo ./guestctl install      # on a Mac: ./guestctl install (no sudo). Asks for your name, email and password
+guestctl status              # check it is running
 ```
+
+`install` copies itself and the release's `docker-compose.yml` to `/opt/guest-manager` (a Mac: `~/.guest-manager/app`),
+puts `guestctl` on your PATH and starts the prebuilt images, so you can delete the downloaded file. To
+install an older release: `./guestctl install --version 1.0.0`. To update later: `sudo guestctl update`.
+
+Working on the code instead? Clone the repository: `guestctl install` there builds the images from your checkout.
 
 Open **http://localhost/guest_manager** and sign in with the admin email and password you just entered. The installer picks sensible defaults for everything else, generates the secrets and stores your password only as a hash. There is no public sign-up: add family members under **Users → Add user**.
 
@@ -60,13 +67,13 @@ Open **http://localhost/guest_manager** and sign in with the admin email and pas
 
 | Command                                          | What it does                                                              |
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
-| `./guestctl start` / `stop` / `restart` / `logs` | Control the app                                                           |
-| `./guestctl update`                              | Pull the latest code and rebuild                                          |
-| `./guestctl backup` / `restore <file>`           | Back up or restore the database and media                                 |
-| `./guestctl domain https://guests.example.com`   | Move to a real domain (add `--dry-run` to preview)                        |
-| `./guestctl admin reset-password <email>`        | Reset a forgotten password                                                |
-| `./guestctl install --proxy`                     | Several apps on one machine: listen on localhost and write an nginx route |
-| `./guestctl help`                                | Everything else (`--advanced`, `--base-path`, `--non-interactive`, ...)   |
+| `guestctl start` / `stop` / `restart` / `logs`   | Control the app                                                           |
+| `guestctl update [X.Y.Z]`                        | Back up and move to the newest (or given) release                         |
+| `guestctl backup` / `restore <file>`             | Back up or restore the database and media                                 |
+| `guestctl domain https://guests.example.com`     | Move to a real domain (add `--dry-run` to preview)                        |
+| `guestctl admin reset-password <email>`          | Reset a forgotten password                                                |
+| `guestctl install --proxy`                       | Several apps on one machine: listen on localhost and write an nginx route |
+| `guestctl help`                                  | Everything else (`--advanced`, `--base-path`, `--non-interactive`, ...)   |
 
 ## Development
 
@@ -79,6 +86,11 @@ make web        # UI on http://localhost:5173
 ```
 
 Swagger UI: http://localhost:8080/swagger/index.html
+
+## Releases
+
+Push a tag `vX.Y.Z` and GitHub Actions tests, builds and publishes the images to
+GHCR and creates a GitHub Release. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Configuration
 
@@ -95,7 +107,7 @@ Set at least `JWT_SECRET` (`openssl rand -hex 32`), `ADMIN_EMAIL` and a strong `
 ```
 backend/    Go API (Gin, pgx, sqlc, River, whatsmeow) — clean architecture
 frontend/   React 18 + TypeScript + Vite, Redux Toolkit, Tailwind + shadcn/ui
-docs/       FEATURES.md, ARCHITECTURE.md
+docs/       FEATURES.md, ARCHITECTURE.md, RELEASING.md
 guestctl    installer and control script
 ```
 
