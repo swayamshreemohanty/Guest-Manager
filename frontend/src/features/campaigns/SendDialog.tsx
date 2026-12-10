@@ -22,6 +22,7 @@ import { pushToast, errorToast } from '@/store/uiSlice'
 import { eligibleForKind, estimateMinutes, inSegment, isAlreadyMessaged, SEGMENTS, selectableForKind, type Segment } from './eta'
 import { formatShortDateTime } from '@/lib/datetime'
 import { newestAddedFirst } from '@/features/guests/guestFilter'
+import { ImagePicker } from '@/components/whatsapp/ImagePicker'
 import { MessagePreview } from '@/components/whatsapp/MessagePreview'
 import { useOpenWhatsApp } from './useOpenWhatsApp'
 import { buildPreflight, PreflightChecklist } from './Preflight'
@@ -108,12 +109,20 @@ export function SendDialog({
   useEffect(() => {
     if (!deviceId && usable.length) setDeviceId((usable.find((d) => d.is_default) ?? usable[0]).id)
   }, [usable, deviceId])
+  // Default to the first image once per opening, so the user can still choose "None" afterwards.
+  const defaultedRef = useRef(false)
   useEffect(() => {
-    if (open && kind === 'invite' && !imageId) {
-      const img = media.find((m) => m.kind === 'image')
-      if (img) setImageId(img.id)
+    if (!open) {
+      defaultedRef.current = false
+      return
     }
-  }, [open, kind, media, imageId])
+    if (defaultedRef.current || kind !== 'invite') return
+    const img = media.find((m) => m.kind === 'image')
+    if (img) {
+      defaultedRef.current = true
+      setImageId(img.id)
+    }
+  }, [open, kind, media])
 
   // Newest send time per guest (logs come newest first), and who in the selection would be messaged again.
   const lastSent = useMemo(() => {
@@ -243,26 +252,7 @@ export function SendDialog({
 
               <div className="space-y-2">
                 <Label>Image</Label>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setImageId(null)}
-                    className={`flex h-16 w-16 items-center justify-center rounded-md border text-xs ${!imageId ? 'border-maroon ring-2 ring-maroon' : 'border-gold/60'}`}
-                  >
-                    None
-                  </button>
-                  {images.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      title={m.name}
-                      onClick={() => setImageId(m.id)}
-                      className={`h-16 w-16 overflow-hidden rounded-md border ${imageId === m.id ? 'border-maroon ring-2 ring-maroon' : 'border-gold/60'}`}
-                    >
-                      <img src={mediaFileUrl(m.id)} alt={m.name} className="h-full w-full object-cover" />
-                    </button>
-                  ))}
-                </div>
+                <ImagePicker images={images} value={imageId} onChange={setImageId} />
                 {videos.length > 0 && (
                   <div className="space-y-1">
                     <Label>Video (sent after the image)</Label>
